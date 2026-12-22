@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="format-detection" content="telephone=no">
+<title>圖書盤點</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--ink:#1b2430;--sub:#5a6675;--line:#d9dfe6;--bg:#f3f5f7;--card:#fff;--blue:#17477a;--yellow:#ffc93c;--ok:#1c7c4a;--warn:#a85800;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--blue);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px}
+h1{font-size:21px;margin:0}h2{font-size:18px;margin:22px 0 8px}p{margin:6px 0}
+main{max-width:640px;margin:auto;padding:14px 16px}
+button,select,input,.file{font:inherit;min-height:48px;border-radius:10px;border:1px solid #b9c3ce;background:#fff;color:var(--ink);padding:8px 14px}
+button,.file{cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.main{background:var(--blue);color:#fff;border-color:var(--blue)}.big{width:100%;min-height:60px;font-size:20px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 0}
+select,label.f input{width:100%}label.f{display:block;margin:10px 0;font-weight:600}
+.sub{color:var(--sub);font-size:15px}
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;border-radius:0;min-height:60px;background:none;color:var(--sub)}
+nav button[aria-current=page]{color:var(--blue);box-shadow:inset 0 4px var(--blue)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:12px;padding:12px 6px;margin:12px 0;text-align:center}
+.nums b{display:block;font-size:27px;line-height:1.2;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#ffffff40;border-radius:4px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--yellow);width:0}
+#cam{position:relative;background:#0c1118;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:44vh;width:100%}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#cam .aim{position:absolute;inset:32% 7%;border:3px solid var(--yellow);border-radius:10px}
+#cam #torch{position:absolute;right:8px;bottom:8px}
+#res{border-radius:12px;padding:14px;margin:10px 0;background:#fff;border-left:10px solid var(--line);min-height:118px}
+#res strong{font-size:20px;display:block;line-height:1.3;overflow-wrap:anywhere}
+#res .st{font-weight:700;font-size:17px}
+#res.ok{border-color:var(--ok);background:#e6f5ec}#res.ok .st{color:var(--ok)}
+#res.warn{border-color:#e08a00;background:#fff3dc}#res.warn .st{color:var(--warn)}
+#res.bad{border-color:var(--bad);background:#fdeae8}#res.bad .st{color:var(--bad)}
+ul.l{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px}
+ul.l li{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}ul.l li:last-child{border:0}
+ul.l div{flex:1;overflow-wrap:anywhere}ul.l small{display:block;color:var(--sub);font-size:15px}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.tabs button[aria-pressed=true]{background:var(--blue);color:#fff}
+.note{background:#fff3dc;border-radius:10px;padding:10px 12px;font-size:16px}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;z-index:9;max-width:600px;margin:auto}
+dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,90vw);color:var(--ink)}dialog::backdrop{background:#0008}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="title">圖書盤點</h1><div id="prog" hidden><span id="progt"></span><div class="bar"><i id="progi"></i></div></div></header>
+<main>
+<form id="gate" hidden>
+  <label class="f">請輸入盤點密碼<input id="pw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <button class="main big" id="gb">進入</button>
+  <p id="ge" role="alert"></p>
+  <p class="sub">每支手機只需要輸入一次。</p>
+</form>
+<div id="p-main" hidden>
+<section id="p-start">
+  <p id="load">館藏清單載入中…</p>
+  <label class="f">這次盤哪一區？<select id="zone"></select></label>
+  <label class="f">盤點人（可不填）<input id="who" maxlength="20" autocomplete="off" placeholder="例如：志工 小美"></label>
+  <button class="main big" id="go" disabled>開始盤點</button>
+  <h2>怎麼用</h2>
+  <p>從書架左上往右下，一本一本把登錄號條碼對準黃框。聽到「嗶」就是盤到了。</p>
+  <p>也可以用藍牙條碼機：先和手機配對，開始盤點後直接刷。</p>
+  <p>刷完一層，按「這層刷完」，把畫面上的數字和實際本數對一下。</p>
+  <p class="note">紀錄存在這支手機裡。每次盤完，請到「結果」按「傳給別人／備份」。</p>
+</section>
+
+<section id="p-scan" hidden>
+  <div id="cam"><video id="v" playsinline muted></video><div class="aim"></div><button id="torch" hidden>開燈</button></div>
+  <div class="row" style="margin-top:8px"><button id="camb">開鏡頭</button><button id="undo">取消上本</button><button id="dmg">破損待修</button></div>
+  <div id="res" aria-live="assertive"><span class="st">準備好了</span><strong>請對準登錄號條碼</strong></div>
+  <div class="row"><div style="flex:2 1 0"><b style="font-size:27px" id="shn">0</b> 本<br><span class="sub">這一層已刷</span></div><button id="shelf" style="flex:3 1 0">這層刷完</button></div>
+  <form id="man" class="row" style="margin-top:12px"><input id="no" style="flex:3 1 0" autocomplete="off" autocapitalize="characters" enterkeyhint="done" aria-label="登錄號" placeholder="條碼壞了？輸入登錄號"><button style="flex:1 1 0">加入</button></form>
+</section>
+
+<section id="p-list" hidden>
+  <div class="nums"><div><b id="n1">0</b>應有</div><div><b id="n2">0</b>已盤到</div><div><b id="n3">0</b>還沒盤到</div></div>
+  <div class="tabs" id="tabs"></div>
+  <p class="sub" id="lnote"></p>
+  <ul class="l" id="list"></ul>
+  <button id="more" class="big" hidden style="margin-top:8px">再看 100 筆</button>
+  <h2>帶走結果</h2>
+  <div class="row"><button class="main" id="xl">下載 Excel</button><button id="share">傳給別人／備份</button></div>
+  <div class="row" style="margin-top:8px"><label class="file">合併別支手機的結果<input type="file" id="merge" accept=".txt,text/plain" multiple></label></div>
+</section>
+
+<section id="p-set" hidden>
+  <h2>回填到學校圖書系統</h2>
+  <p>在系統的清點作業按「EXCEL 匯入」→「匯出」，把下載的檔案選進來。這裡會在 I 欄填好結果（正常 1、破損 3），再匯回系統。沒盤到的留白。</p>
+  <label class="file main big">選系統匯出的清點檔<input type="file" id="fill" accept=".xls,.xlsx"></label>
+  <p class="note">匯入系統時，會用這份檔案蓋掉該次清點原有的紀錄。第一次請先用小區試。</p>
+  <h2>更新館藏清單</h2>
+  <p id="meta"></p>
+  <p>選系統匯出的館藏 Excel，新書和借出狀態就會更新。全館檔案很大，建議用電腦或較新的手機。</p>
+  <div class="row"><label class="file">選館藏 Excel<input type="file" id="newbooks" accept=".xls,.xlsx"></label><button id="orig">換回內建清單</button></div>
+  <h2>重新開始一輪</h2>
+  <p>清掉這支手機上所有盤點紀錄。請先備份。</p>
+  <button id="wipe" style="color:var(--bad)">清除全部紀錄</button>
+</section>
+</div>
+</main>
+<nav hidden><button data-p="start">選區</button><button data-p="scan">盤點</button><button data-p="list">結果</button><button data-p="set">設定</button></nav>
+<div id="msg" role="status" hidden></div>
+<dialog id="dlg"><p id="dt"></p><div class="row"><button id="dn">取消</button><button id="dy" class="main">確定</button></div></dialog>
+<script src="zxing.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
