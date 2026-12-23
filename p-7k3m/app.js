@@ -144,8 +144,9 @@ function show(kind, st, title, sub, snd) {
 
 // ---- 入帳規則 ----
 // 在自己的分區刷到才算「已盤到」；在別區刷到只記「待歸位」，等放回去、在自己的分區再刷一次才入帳。
-// 沒有分類號的書看不出該在哪一區，刷到就算。
-const booked = r => { const b = books.get(r.no); return !!b && (b.z === r.z || b.z === 'N'); };
+// 沒有分類號的書也一樣：先記待歸位，補好索書號，或在「沒有分類號」這一區再刷一次才入帳。
+const booked = r => { const b = books.get(r.no); return !!b && b.z === r.z; };
+const where = b => b.z === 'N' ? '沒有分類號，請交給館員查索書號' : `應該在：${ZN[b.z]}`;
 const waiting = r => { const b = books.get(r.no); return !!b && !booked(r); };
 // 兩筆紀錄衝突時：已入帳的優先，其次看誰比較新
 const wins = (n, o) => !o || (booked(n) !== booked(o) ? booked(n) : n.t > o.t);
@@ -157,17 +158,17 @@ function scan(raw, typed) {
   if (/^97[89]\d{10}$/.test(c)) return show('bad', '這是 ISBN', '請刷圖書館貼的登錄號條碼', c);
   if (c.length > 12 || !/^[0-9A-Za-z-]+$/.test(c)) return show('bad', '不是登錄號', c.slice(0, 40), '沒有記錄');
   const no = find(c, typed) || c.toUpperCase(), b = books.get(no), old = scans.get(no);
-  const right = b && (b.z === zone || b.z === 'N'), back = old && waiting(old) && right;
+  const right = b && b.z === zone, back = old && waiting(old) && right;
   if (old && !back) {
     last = null;
-    if (waiting(old)) return show('warn', '已記成待歸位，請放回去', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
-    if (b && !right) return show('warn', '這本已盤到，但又跑到別區了', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
+    if (waiting(old)) return show('warn', '已記成待歸位，請放回去', b.title, `${no}　${b.call}　${where(b)}`);
+    if (b && !right) return show('warn', '這本已盤到，但又跑到別區了', b.title, `${no}　${b.call}　${where(b)}`);
     return show('dup', old.who && old.who !== me() ? `${old.who} 已經刷過這本` : '這本刷過了，不重複計算', b ? b.title : '清單裡沒有這本', `${no}　${b ? b.call : ''}　${when(old.t)}`);
   }
   const rec = { no, s: old?.s === 3 ? 3 : 1, t: Date.now(), z: zone, who: me() };
   put(rec); last = no; shelf++;
   if (!b) show('bad', '清單裡沒有這本', no, '已記下來。請把書先放旁邊，之後查系統。');
-  else if (b.z !== zone && b.z !== 'N') show('warn', '放錯區，記成待歸位，請抽出來', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
+  else if (b.z !== zone) show('warn', b.z === 'N' ? '沒有分類號，記成待歸位，請抽出來' : '放錯區，記成待歸位，請抽出來', b.title, `${no}　${b.call}　${where(b)}`);
   else show('ok', back ? '已歸位，入帳了' : b.out ? '盤到了（系統顯示借出中，請查一下）' : '盤到了', b.title, `${no}　${b.call}`);
   head();
 }
