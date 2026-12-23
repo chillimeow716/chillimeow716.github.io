@@ -48,8 +48,8 @@ let zone = '', shelf = 0, last = null, tab = 'miss', shown = 100;
 function parseTsv(text) {
   books = new Map();
   for (const line of text.split('\n')) {
-    const [no, call = '', title = '', av = '', out = '', loc = '', sys = ''] = line.split('\t');
-    if (no) books.set(no, { no, call, title, z: loc === 'N' ? 'X' : zoneOf(no, call, av === 'A'), out: out === '1', sys });
+    const [no, call = '', title = '', av = '', out = '', loc = ''] = line.split('\t');
+    if (no) books.set(no, { no, call, title, z: loc === 'N' ? 'X' : zoneOf(no, call, av === 'A'), out: out === '1' });
   }
   counts = {};
   for (const b of books.values()) { const c = counts[b.z] ||= { all: 0, out: 0 }; c.all++; if (b.out) c.out++; }
@@ -142,6 +142,14 @@ function show(kind, st, title, sub, snd) {
   if (snd !== false && kind) tone(snd || kind);
 }
 
+// ---- 入帳規則 ----
+// 在自己的分區刷到才算「已盤到」；在別區刷到只記「待歸位」，等放回去、在自己的分區再刷一次才入帳。
+// 沒有分類號的書看不出該在哪一區，刷到就算。
+const booked = r => { const b = books.get(r.no); return !!b && (b.z === r.z || b.z === 'N'); };
+const waiting = r => { const b = books.get(r.no); return !!b && !booked(r); };
+// 兩筆紀錄衝突時：已入帳的優先，其次看誰比較新
+const wins = (n, o) => !o || (booked(n) !== booked(o) ? booked(n) : n.t > o.t);
+
 // ---- 刷一本 ----
 function scan(raw, typed) {
   const c = clean(raw);
@@ -149,24 +157,27 @@ function scan(raw, typed) {
   if (/^97[89]\d{10}$/.test(c)) return show('bad', '這是 ISBN', '請刷圖書館貼的登錄號條碼', c);
   if (c.length > 12 || !/^[0-9A-Za-z-]+$/.test(c)) return show('bad', '不是登錄號', c.slice(0, 40), '沒有記錄');
   const no = find(c, typed) || c.toUpperCase(), b = books.get(no), old = scans.get(no);
-  if (old) {
+  const right = b && (b.z === zone || b.z === 'N'), back = old && waiting(old) && right;
+  if (old && !back) {
     last = null;
+    if (waiting(old)) return show('warn', '已記成待歸位，請放回去', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
+    if (b && !right) return show('warn', '這本已盤到，但又跑到別區了', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
     return show('dup', old.who && old.who !== me() ? `${old.who} 已經刷過這本` : '這本刷過了，不重複計算', b ? b.title : '清單裡沒有這本', `${no}　${b ? b.call : ''}　${when(old.t)}`);
   }
-  const rec = { no, s: 1, t: Date.now(), z: zone, who: me() };
+  const rec = { no, s: old?.s === 3 ? 3 : 1, t: Date.now(), z: zone, who: me() };
   put(rec); last = no; shelf++;
   if (!b) show('bad', '清單裡沒有這本', no, '已記下來。請把書先放旁邊，之後查系統。');
-  else if (b.z !== zone && b.z !== 'N') show('warn', '放錯區了，請抽出來', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
-  else show('ok', b.out ? '盤到了（系統顯示借出中，請查一下）' : '盤到了', b.title, `${no}　${b.call}` + (b.sys ? `　※系統裡的書名是「${b.sys}」` : ''));
+  else if (b.z !== zone && b.z !== 'N') show('warn', '放錯區，記成待歸位，請抽出來', b.title, `${no}　${b.call}　應該在：${ZN[b.z]}`);
+  else show('ok', back ? '已歸位，入帳了' : b.out ? '盤到了（系統顯示借出中，請查一下）' : '盤到了', b.title, `${no}　${b.call}`);
   head();
 }
 function stats(z) {
-  let got = 0;
-  for (const no of scans.keys()) if (books.get(no)?.z === z) got++;
+  let got = 0, wait = 0;
+  for (const r of scans.values()) if (books.get(r.no)?.z === z) booked(r) ? got++ : wait++;
   const all = counts[z]?.all || 0;
   let out = 0;
   if (counts[z]?.out) for (const b of books.values()) if (b.z === z && b.out && !scans.has(b.no)) out++;
-  return { all, got, out, miss: all - got - out };
+  return { all, got, wait, out, miss: all - got - wait - out };
 }
 function head() {
   $('shn').textContent = shelf;
@@ -250,17 +261,17 @@ const coll = new Intl.Collator('en', { numeric: false });
 const byCall = (a, b) => coll.compare(key(a.call), key(b.call)) || (a.no < b.no ? -1 : 1);
 const view = r => { const b = books.get(r.no); return { no: r.no, call: b?.call || '', title: b?.title || '清單裡沒有', z: b?.z, at: r.z, s: r.s, t: r.t, who: r.who }; };
 const LISTS = {
-  done: ['已盤到', () => [...scans.values()].filter(r => books.get(r.no)?.z === zone).sort((a, b) => b.t - a.t).map(view), '最新的排最前面。'],
-  sys: ['系統書名有誤', () => [...scans.values()].filter(r => books.get(r.no)?.sys && books.get(r.no).z === zone).map(view), '畫面上是 7 月清單的書名，系統現在掛到別本書。請以手上的書為準。'],
+  done: ['已盤到', () => [...scans.values()].filter(r => books.get(r.no)?.z === zone && booked(r)).sort((a, b) => b.t - a.t).map(view), '最新的排最前面。'],
   miss: ['還沒盤到', () => [...books.values()].filter(b => b.z === zone && !b.out && !scans.has(b.no)).sort(byCall), '照書架順序排列。找到書就按「找到了」。'],
-  wrong: ['放錯區', () => [...scans.values()].map(view).filter(x => x.z && x.z !== 'N' && x.z !== x.at && (x.at === zone || x.z === zone)), '書在，但放錯地方。請歸位。'],
+  wait: ['待歸位', () => [...scans.values()].filter(r => books.get(r.no)?.z === zone && waiting(r)).map(view), '這區的書，在別區找到了。放回來之後，在這一區再刷一次才會入帳。'],
+  wrong: ['從這區抽出', () => [...scans.values()].filter(r => r.z === zone && waiting(r)).map(view), '在這一區刷到，但屬於別區的書。請送回該區。'],
   dmg: ['破損待修', () => [...scans.values()].filter(r => r.s === 3).map(view).filter(x => (x.z || x.at) === zone || x.at === zone), ''],
   none: ['清單裡沒有', () => [...scans.values()].filter(r => !books.has(r.no) && r.z === zone).map(view), '可能是新書，或系統漏掉的書。請用登錄號到系統查。'],
 };
 function drawList() {
   if (!zone) { $('lnote').textContent = '請先到「選區」選一區。'; return; }
   const s = stats(zone);
-  $('n1').textContent = s.all.toLocaleString(); $('n2').textContent = s.got.toLocaleString(); $('n3').textContent = s.miss.toLocaleString();
+  $('n1').textContent = s.all.toLocaleString(); $('n2').textContent = s.got.toLocaleString(); $('n3').textContent = s.miss.toLocaleString(); $('n4').textContent = s.wait.toLocaleString(); $('n5').textContent = s.out.toLocaleString();
   let rows = [];
   $('tabs').replaceChildren(...Object.entries(LISTS).map(([k, [n, f]]) => {
     const r = f(); if (k === tab) rows = r;
@@ -271,9 +282,8 @@ function drawList() {
   $('lnote').textContent = LISTS[tab][2] + (tab === 'miss' ? (s.out ? `借出中 ${s.out} 冊不列入。` : anyOut ? '' : '借出中的書也會列在這裡，請先對照借閱紀錄。') : '');
   $('list').replaceChildren(...rows.slice(0, shown).map(x => {
     const li = document.createElement('li'), d = document.createElement('div'), sm = document.createElement('small');
-    d.textContent = x.title; sm.textContent = `${x.no}　${x.call}` + (tab === 'wrong' ? `　在「${ZN[x.at]}」找到，應該在「${ZN[x.z]}」` : ''); d.append(sm); li.append(d);
+    d.textContent = x.title; sm.textContent = `${x.no}　${x.call}` + (tab === 'wrong' || tab === 'wait' ? `　在「${ZN[x.at]}」找到，應該在「${ZN[x.z]}」` : ''); d.append(sm); li.append(d);
     if (tab === 'done') { const w = document.createElement('small'); w.textContent = `${x.who || '沒填名字'}　${when(x.t)}${x.s === 3 ? '　破損待修' : ''}`; d.append(w); }
-    if (tab === 'sys') { const w = document.createElement('small'); w.textContent = `系統寫成：${books.get(x.no).sys}`; d.append(w); }
     if (tab === 'miss') { const b = document.createElement('button'); b.textContent = '找到了'; b.onclick = () => { mark(x.no); drawList(); say(`已記為盤到：${x.title}`); }; li.append(b); }
     return li;
   }));
@@ -315,7 +325,8 @@ async function push() {
     for (const [no, s, t, who, z] of j.rows) {
       if (no[0] === '@') { const k = no.slice(1); if (!outbox.has(no) && !(conf[k]?.t > t)) conf[k] = { on: s === 1, who, t }; continue; }
       const o = scans.get(no) || outbox.get(no);
-      if (o && (o.t > t || !o.y && o.t !== t)) continue;
+      if (o && s !== 0 && o.t !== t && !wins({ no, z, t }, o)) continue;
+      if (o && s === 0 && o.t > t) continue;
       if (s === 0) { if (scans.delete(no)) dels.push(no); }
       else { const n = { no, s, t, z, who, y: 1 }; scans.set(no, n); writes.push(n); }
     }
@@ -332,24 +343,25 @@ async function push() {
 // ---- 總覽 ----
 const day = t => new Date(t).toDateString();
 function drawAll() {
-  const Z = {}, P = {}, today = day(Date.now()); let got = 0;
+  const Z = {}, P = {}, today = day(Date.now()); let got = 0, wt = 0;
   for (const r of scans.values()) {
     const b = books.get(r.no), who = r.who || '沒填名字', p = P[who] ||= { n: 0, d: 0, t: 0, z: '' };
     p.n++; if (day(r.t) === today) p.d++; if (r.t > p.t) { p.t = r.t; p.z = r.z; }
-    if (b) { got++; const c = Z[b.z] ||= { n: 0, w: {}, t: 0 }; c.n++; c.w[who] = (c.w[who] || 0) + 1; if (r.t > c.t) c.t = r.t; }
+    if (b && !booked(r)) wt++;
+    else if (b) { got++; const c = Z[b.z] ||= { n: 0, w: {}, t: 0 }; c.n++; c.w[who] = (c.w[who] || 0) + 1; if (r.t > c.t) c.t = r.t; }
   }
   const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
-  $('a1').textContent = books.size.toLocaleString(); $('a2').textContent = got.toLocaleString(); $('a3').textContent = (books.size ? got / books.size * 100 : 0).toFixed(1) + '%';
+  $('a1').textContent = books.size.toLocaleString(); $('a2').textContent = got.toLocaleString(); $('a4').textContent = wt.toLocaleString(); $('a3').textContent = (books.size ? got / books.size * 100 : 0).toFixed(1) + '%';
   $('people').replaceChildren(...Object.entries(P).sort((a, b) => b[1].t - a[1].t).map(([w, p]) => { const tr = el('tr'); tr.append(el('td', w), el('td', p.d.toLocaleString()), el('td', p.n.toLocaleString()), el('td', `${ZN[p.z] || ''} ${when(p.t)}`)); return tr; }));
   $('zones').replaceChildren(...ZONES.filter(([k]) => counts[k]).map(([k, n]) => {
     const s = stats(k), c = Z[k], cf = conf[k], li = el('li'), d = el('div'), bar = el('span', null, 'zb'), i = el('i'); i.style.width = (s.all ? s.got / s.all * 100 : 0) + '%'; bar.append(i);
     const st = cf?.on ? '已確認' : c ? '盤點中' : '未開始';
     const t = el('b', n); t.append(el('span', st, 'tag ' + (cf?.on ? 'g' : c ? 'y' : '')));
-    d.append(t, bar, el('small', `應有 ${s.all.toLocaleString()}　已盤 ${s.got.toLocaleString()}　借出 ${s.out.toLocaleString()}　未盤 ${s.miss.toLocaleString()}`));
+    d.append(t, bar, el('small', `已盤到 ${s.got.toLocaleString()}／${s.all.toLocaleString()}　待歸位 ${s.wait.toLocaleString()}　借出中 ${s.out.toLocaleString()}　還沒盤到 ${s.miss.toLocaleString()}`));
     if (c) d.append(el('small', Object.entries(c.w).sort((a, b) => b[1] - a[1]).map(([w, x]) => `${w} ${x}`).join('、') + `　最後 ${when(c.t)}`));
     if (cf?.on) d.append(el('small', `${cf.who || '館員'} 於 ${when(cf.t)} 確認`));
     const b = el('button', '看明細'); b.onclick = () => { zone = k; tab = 'miss'; head(); page('list'); };
-    const ok = el('button', cf?.on ? '取消確認' : '確認完成'); ok.onclick = async () => { if (!me()) return say('請先到「選區」填名字'); if (!cf?.on && s.miss && !await ask(`「${n}」還有 ${s.miss} 本沒盤到，仍要標成已確認嗎？`, '確認完成')) return; setConf(k, !cf?.on); drawAll(); };
+    const ok = el('button', cf?.on ? '取消確認' : '確認完成'); ok.onclick = async () => { if (!me()) return say('請先到「選區」填名字'); if (!cf?.on && (s.miss || s.wait) && !await ask(`「${n}」還有 ${s.miss} 本沒盤到、${s.wait} 本待歸位，仍要標成已確認嗎？`, '確認完成')) return; setConf(k, !cf?.on); drawAll(); };
     const bt = el('span', null, 'bt'); bt.append(b); if (c || cf?.on) bt.append(ok); li.append(d, bt); return li;
   }));
 }
@@ -363,11 +375,10 @@ const when = t => new Date(t).toLocaleString('zh-TW', { hour12: false });
 async function exportXlsx() {
   await needXlsx();
   const wb = XLSX.utils.book_new(), add = (n, h, r) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([h, ...r]), n), s = stats(zone);
-  add('摘要', ['項目', '數量'], [['分區', ZN[zone]], ['館藏清單', meta.name], ['應有', s.all], ['已盤到', s.got], ['借出中', s.out], ['還沒盤到', s.miss], ['放錯區', LISTS.wrong[1]().length], ['破損待修', LISTS.dmg[1]().length], ['清單裡沒有', LISTS.none[1]().length], ['匯出時間', when(Date.now())]]);
+  add('摘要', ['項目', '數量'], [['分區', ZN[zone]], ['館藏清單', meta.name], ['應有', s.all], ['已盤到', s.got], ['借出中', s.out], ['待歸位', s.wait], ['還沒盤到', s.miss], ['從這區抽出', LISTS.wrong[1]().length], ['破損待修', LISTS.dmg[1]().length], ['清單裡沒有', LISTS.none[1]().length], ['匯出時間', when(Date.now())]]);
   add('還沒盤到', ['登錄號', '索書號', '書名'], LISTS.miss[1]().map(x => [x.no, x.call, x.title]));
-  add('已盤到', ['登錄號', '索書號', '書名', '結果', '時間', '盤點人'], [...scans.values()].map(view).filter(x => x.z === zone).sort(byCall).map(x => [x.no, x.call, x.title, x.s === 3 ? '破損待修' : '正常', when(x.t), x.who || '']));
-  add('系統書名有誤', ['登錄號', '索書號', '7 月清單的書名', '系統現在的書名'], LISTS.sys[1]().map(x => [x.no, x.call, x.title, books.get(x.no).sys]));
-  add('放錯區', ['登錄號', '索書號', '書名', '應該在', '在哪找到'], LISTS.wrong[1]().map(x => [x.no, x.call, x.title, ZN[x.z], ZN[x.at]]));
+  add('已盤到', ['登錄號', '索書號', '書名', '結果', '時間', '盤點人'], [...scans.values()].filter(booked).map(view).filter(x => x.z === zone).sort(byCall).map(x => [x.no, x.call, x.title, x.s === 3 ? '破損待修' : '正常', when(x.t), x.who || '']));
+  for (const [n, k] of [['待歸位', 'wait'], ['從這區抽出', 'wrong']]) add(n, ['登錄號', '索書號', '書名', '應該在', '在哪找到'], LISTS[k][1]().map(x => [x.no, x.call, x.title, ZN[x.z], ZN[x.at]]));
   add('清單裡沒有', ['登錄號', '時間', '盤點人'], LISTS.none[1]().map(x => [x.no, when(x.t), x.who || '']));
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `盤點_${ZN[zone].replace(/[^\p{L}\p{N}]+/gu, '')}_${stamp()}.xlsx`);
@@ -385,7 +396,7 @@ async function merge(files) {
     for (const r of j.scans) {
       if (!r || typeof r.no !== 'string' || !ZN[r.z] || !(r.t > 0)) continue;
       const n = { no: r.no, s: r.s === 3 ? 3 : 1, t: +r.t, z: r.z, who: String(r.who || '').slice(0, 20) }, o = scans.get(n.no);
-      if (!o) add++; else if (n.t > o.t && n.s !== o.s) upd++; else continue;
+      if (!o) add++; else if (wins(n, o) && (n.s !== o.s || n.z !== o.z)) upd++; else continue;
       scans.set(n.no, n); batch.push(n);
     }
     await save(s => { batch.forEach(n => s.put(n)); });
@@ -406,7 +417,7 @@ async function fillFile(f) {
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: true, defval: '' }), off = XLSX.utils.decode_range(ws['!ref']), [h, c] = headerRow(rows);
   for (let i = h + 1; i < rows.length; i++) {
     if (!clean(rows[i][c])) continue; total++;
-    const r = scans.get(find(cellNo(rows[i][c])) || cellNo(rows[i][c]).toUpperCase()); if (!r) continue;
+    const r = scans.get(find(cellNo(rows[i][c])) || cellNo(rows[i][c]).toUpperCase()); if (!r || !booked(r)) continue;
     ws[XLSX.utils.encode_cell({ r: i + off.s.r, c: 8 })] = { t: 'n', v: r.s }; n++;
   }
   if (off.e.c < 8) { off.e.c = 8; ws['!ref'] = XLSX.utils.encode_range(off); }
