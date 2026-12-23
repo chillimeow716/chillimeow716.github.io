@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>活動簽到</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#fff;color:#161c33;font:17px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%}
+#app{min-height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+header{background:#1f3283;color:#fff;padding:22px 22px 18px}
+h1{margin:0;font-size:25px;line-height:1.3;font-weight:900}
+header p{margin:6px 0 0;font-size:16px;color:#dfe5ff}
+main{flex:1;display:flex;flex-direction:column;gap:14px;padding:20px 22px}
+h2{margin:0;font-size:23px;line-height:1.35;font-weight:900}
+label{font-weight:700}
+input,select{width:100%;height:52px;margin-top:6px;padding:0 14px;font:inherit;font-size:19px;color:#161c33;background:#fff;border:2px solid #7782a8;border-radius:10px}
+button{font:inherit;font-weight:700;border-radius:10px;border:2px solid #1f3283;background:#fff;color:#1f3283;min-height:48px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+button.on,button.go{background:#1f3283;color:#fff}
+button.go{min-height:58px;font-size:20px;width:100%}
+button.red{border-color:#b52a1a;color:#b52a1a;width:100%;min-height:54px;font-size:18px}
+button.txt{border:0;text-decoration:underline;padding:0 4px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #e08a00;outline-offset:2px}
+.gs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:4px;border:0;border-bottom:1px solid #dfe3ef;border-radius:0;color:#161c33;text-align:left;font-weight:400}
+.row span{min-width:76px;font-size:16px}
+.row b{flex:1;font-size:21px}
+.row i{font-style:normal;font-weight:700;color:#1f3283;font-size:16px}
+.row:disabled{color:#5d6684;opacity:1}.row:disabled i{color:#5d6684}
+.who{font-size:36px}
+.sub,.hint{margin:0;color:#4d5674}
+.pad{border:2px solid #1f3283;border-radius:12px;background:#f5f7ff;touch-action:none;display:block;width:100%;height:290px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.err{margin:0;padding:12px 14px;border-radius:10px;background:#fbeeec;color:#8f1f12;font-weight:700}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.seal{width:164px;height:164px;border:8px solid #b52a1a;border-radius:22px;color:#b52a1a;display:grid;place-items:center;font-size:57px;line-height:1.1;font-weight:900;transform:rotate(-5deg)}
+footer{position:sticky;bottom:0;background:#fff;padding:12px 22px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+</style>
+</head>
+<body>
+<div id="app"><main><div class="mid"><h2>載入中…</h2></div></main></div>
+<script>
+{
+// 這一頁不含任何名單或簽名，資料都向 libsys 的簽到程式查詢。
+const API = 'https://script.google.com/macros/s/AKfycbxOfSUILuTyXBPHvUknVoVj_0WHSTOSIDNZFFASmVLXlpR_h_KaoEODSb-X6fBvHsi_5w/exec';
+const PQ = new URLSearchParams(location.search);
+const BOOT = window.BOOT0 || { t: PQ.get('e') || '', k: PQ.get('k') || '' };
+const app = document.getElementById('app');
+const KEY = 'signin:' + BOOT.t;
+const S = { ev: null, group: null, q: '', list: null, who: null, walk: { name: '', unit: '' }, msg: '' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return this.m || null; } }, set(v) { this.m = v; try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) {} } };
+function call(fn, ...a) {
+  if (!(window.google && google.script)) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    return fetch(API, { method: 'POST', body: JSON.stringify({ f: fn, a }), credentials: 'omit', signal: c.signal }).then((r) => r.json()).finally(() => clearTimeout(t));
+  }
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error('timeout')), 45000);
+    google.script.run.withSuccessHandler((r) => { clearTimeout(t); ok(r); }).withFailureHandler((e) => { clearTimeout(t); no(e); })[fn](...a);
+  });
+}
+/** 塞車或斷線時自動重試 */
+async function keep(fn, args, max, onWait) {
+  for (let i = 0; ; i++) {
+    try { const r = await call(fn, ...args); if (r && r.why !== 'busy') return r; } catch (e) {}
+    if (i >= max) throw new Error('連不上系統');
+    if (onWait) onWait(i + 1);
+    await sleep(Math.min(9000, 1200 * (i + 1)) + Math.random() * 2500);
+  }
+}
+const day = (d) => { const a = d.split('-').map(Number); return a[1] + '月' + a[2] + '日（' + '日一二三四五六'[new Date(a[0], a[1] - 1, a[2]).getDay()] + '）'; };
+function head() { const e = S.ev; return e && e.name ? '<header><h1>' + esc(e.name) + '</h1>' + (e.date ? '<p>' + day(e.date) + esc(e.start) + '　' + esc(e.place) + '</p>' : '') + '</header>' : ''; }
+function draw(main, foot) { app.innerHTML = head() + '<main>' + main + '</main>' + (foot ? '<footer>' + foot + '</footer>' : ''); window.scrollTo(0, 0); }
+function note(t, p, btn) { draw('<div class="mid"><h2>' + esc(t) + '</h2><p class="sub">' + esc(p) + '</p></div>', btn ? '<button class="go" id="re">' + esc(btn) + '</button>' : ''); if (btn) $('re').onclick = start; }
+
+async function start() {
+  draw('<div class="mid"><h2>載入中…</h2></div>');
+  let e;
+  try { e = await keep('pubInfo', [BOOT.t, BOOT.k], 6); } catch (x) { return note('連不上系統', '請檢查網路，再試一次。', '再試一次'); }
+  S.ev = e;
+  const w = store.get();
+  if (w && w.d) return send(w);
+  if (!e.ok) return e.why === 'expired' ? note('這個 QR code 已經更換', '請重新掃描現場投影的 QR code。') : note('找不到這場活動', '請重新掃描 QR code，或詢問現場工作人員。');
+  if (e.status === 'before') return note('還沒開始簽到', day(e.open.slice(0, 10)) + e.open.slice(11) + ' 開放。', '重新整理');
+  if (e.status === 'after') return note('簽到已經結束', '需要補簽請找現場工作人員。', '重新整理');
+  if (!e.groups.length) return e.walkin ? walkin() : note('還沒有名單', '請詢問現場工作人員。', '重新整理');
+  if (e.groups.length === 1) { S.group = e.groups[0]; }
+  pick();
+  if (S.group !== null) load('unit', S.group);
+}
+
+function pick() {
+  const e = S.ev, many = e.groups.length > 12;
+  draw('<div><label for="q" style="font-size:20px">請找到您的名字</label><input id="q" type="text" autocomplete="off" placeholder="輸入姓名的一個字"></div>' +
+    (e.groups.length < 2 ? '' : many ? '<div><label for="g">或選班級／單位</label><select id="g"><option value="">請選擇</option>' + e.groups.map((g, i) => '<option value="' + i + '"' + (g === S.group ? ' selected' : '') + '>' + esc(g || '其他') + '</option>').join('') + '</select></div>'
+      : '<div class="gs">' + e.groups.map((g, i) => '<button data-g="' + i + '">' + esc(g || '其他') + '</button>').join('') + '</div>') +
+    (S.msg ? '<p class="err" role="alert">' + esc(S.msg) + '</p>' : '') + '<div id="list" aria-live="polite"></div>',
+    e.walkin ? '<button class="red" id="w">名單上沒有我，臨時報名</button>' : '');
+  S.msg = '';
+  $('q').value = S.q;
+  let t;
+  $('q').oninput = (x) => { S.q = x.target.value; clearTimeout(t); t = setTimeout(() => { if (S.q.trim()) { S.group = null; load('name', S.q.trim()); } else { S.list = null; rows(); } }, 450); };
+  const g = (i) => { S.group = e.groups[i]; S.q = ''; $('q').value = ''; load('unit', S.group); };
+  if (many) $('g').onchange = (x) => { if (x.target.value !== '') g(+x.target.value); };
+  app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => g(+b.dataset.g); });
+  if ($('w')) $('w').onclick = walkin;
+  rows();
+}
+let seq = 0;
+async function load(by, val) {
+  const n = ++seq;
+  S.list = 'wait'; rows();
+  let r;
+  try { r = await keep('pubFind', [BOOT.t, S.ev.pass, by, val], 5); } catch (x) { r = null; }
+  if (n !== seq || !$('list')) return;
+  if (r && !r.ok) return start();
+  S.list = r ? r.list : 'fail'; rows();
+}
+function rows() {
+  const box = $('list'), l = S.list;
+  if (!box) return;
+  app.querySelectorAll('[data-g]').forEach((b) => { const on = S.ev.groups[+b.dataset.g] === S.group; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); });
+  if (!l) { box.innerHTML = '<p class="hint" style="text-align:center;padding:20px 0">輸入姓名或選班級後，就會出現名字。</p>'; return; }
+  if (l === 'wait') { box.innerHTML = '<p class="hint" style="text-align:center;padding:20px 0">尋找中…</p>'; return; }
+  if (l === 'fail') { box.innerHTML = '<p class="err">連不上系統，請再點一次班級。</p>'; return; }
+  if (!l.length) { box.innerHTML = '<p class="hint" style="text-align:center;padding:20px 0">找不到這個名字。' + (S.ev.walkin ? '請再檢查一次，或按下方臨時報名。' : '請再檢查一次，或詢問工作人員。') + '</p>'; return; }
+  box.innerHTML = l.map((p, i) => '<button class="row" data-i="' + i + '"' + (p.done ? ' disabled' : '') + '><span>' + esc(S.group === null ? (p.unit + ' ' + p.no) : p.no) + '</span><b>' + esc(p.name) + '</b><i>' + (p.done ? '已簽到' : '簽到') + '</i></button>').join('');
+  box.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => { S.who = l[+b.dataset.i]; pad(); }; });
+}
+
+function walkin() {
+  draw('<h2>臨時報名</h2><div><label for="n">姓名</label><input id="n" type="text" maxlength="30" autocomplete="name"></div><div><label for="u">班級或單位</label><input id="u" type="text" maxlength="20" autocomplete="off"></div><p class="hint">學生請填班級，例如 203；老師請填處室或科別。</p>' + (S.msg ? '<p class="err" role="alert">' + esc(S.msg) + '</p>' : ''),
+    '<button class="go" id="nx">下一步，簽名</button>' + (S.ev.groups.length ? '<button class="txt" id="bk">回到名單</button>' : ''));
+  S.msg = '';
+  $('n').value = S.walk.name; $('u').value = S.walk.unit;
+  const ck = () => { S.walk = { name: $('n').value, unit: $('u').value }; $('nx').disabled = !S.walk.name.trim() || !S.walk.unit.trim(); };
+  $('n').oninput = $('u').oninput = ck; ck();
+  $('nx').onclick = () => { S.who = { name: S.walk.name.trim(), unit: S.walk.unit.trim(), no: '臨時報名' }; pad(); };
+  if ($('bk')) $('bk').onclick = pick;
+}
+
+/** 簽名板：座標固定為 600×500 的方格 */
+function sigPad(svg, change) {
+  const path = svg.querySelector('path'); let d = [], pts = 0, last = null, id = null;
+  const show = () => { path.setAttribute('d', d.join(' ') || 'M0 0'); path.style.display = d.length ? '' : 'none'; change(pts > 5); };
+  const at = (e) => { const r = svg.getBoundingClientRect(), k = Math.min(r.width / 600, r.height / 500), ox = (r.width - 600 * k) / 2, oy = (r.height - 500 * k) / 2; return [Math.max(0, Math.min(600, Math.round((e.clientX - r.left - ox) / k))), Math.max(0, Math.min(500, Math.round((e.clientY - r.top - oy) / k)))]; };
+  svg.onpointerdown = (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { svg.setPointerCapture(id); } catch (x) {} last = at(e); d.push('M' + last.join(' ') + ' L' + last.join(' ')); pts++; show(); };
+  svg.onpointermove = (e) => {
+    if (e.pointerId !== id) return; e.preventDefault();
+    for (const c of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) { const p = at(c); if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 5 || pts > 2200) continue; d.push('L' + p.join(' ')); last = p; pts++; }
+    show();
+  };
+  svg.onpointerup = svg.onpointercancel = (e) => { if (e.pointerId === id) id = null; };
+  show();
+  return { get: () => d.join(' '), clear() { d = []; pts = 0; show(); } };
+}
+const PAD = '<svg class="pad" id="pad" viewBox="0 0 600 500" role="img" aria-label="簽名區"><line x1="40" y1="410" x2="560" y2="410" stroke="#a9b3d6" stroke-width="3" stroke-dasharray="6 11"/><path fill="none" stroke="#161c33" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function pad() {
+  const w = S.who;
+  draw('<div class="bar"><div><p class="sub">' + esc(w.unit) + '　' + esc(w.no) + '</p><h2 class="who">' + esc(w.name) + '</h2></div><button class="txt" id="no">不是我</button></div>' + PAD + '<div class="bar"><span class="hint">請用手指在框內簽名</span><button id="cl">重寫</button></div>', '<button class="go" id="ok" disabled>送出簽到</button>');
+  const p = sigPad($('pad'), (ok) => { $('ok').disabled = !ok; });
+  $('cl').onclick = () => p.clear();
+  $('no').onclick = () => (w.id ? pick() : walkin());
+  $('ok').onclick = () => {
+    const sid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'x' + Date.now() + Math.random().toString(36).slice(2, 12);
+    send({ pass: S.ev.pass, name: w.name, at: Date.now(), d: { pid: w.id || '', name: w.name, unit: w.unit, sig: p.get(), sid } });
+  };
+}
+
+let sending = false;
+async function send(w) {
+  if (sending) return; sending = true;
+  if (Date.now() - (w.at || 0) > 3 * 3600000) { store.set(null); sending = false; return start(); }
+  store.set(w);
+  draw('<div class="mid"><h2 class="who">' + esc(w.name) + '</h2><h2>傳送中…</h2><p class="sub" id="wt">請不要關閉畫面。</p></div>');
+  let r = null;
+  try { r = await keep('pubSign', [BOOT.t, w.pass, w.d], 25, (i) => { if ($('wt')) $('wt').textContent = '現在人比較多，自動重試第 ' + i + ' 次。簽名已經保留，請不要關閉畫面。'; }); } catch (x) {}
+  sending = false;
+  if (!r) { draw('<div class="mid"><h2>還沒有送出</h2><p class="sub">網路不通，簽名已經保留在這支手機。</p></div>', '<button class="go" id="re">再送一次</button>'); $('re').onclick = () => send(w); return; }
+  store.set(null);
+  if (r.ok) return done(r);
+  const m = { done: '「' + w.name + '」已經有人簽過了。如果不是您簽的，請找工作人員。', inlist: '名單上已經有您的名字，請從名單點選簽到。', gone: '名單剛才有更新，請重新選一次。', nowalkin: '這場活動沒有開放臨時報名。', full: '臨時報名已經額滿，請找工作人員。', sig: '簽名太短或太長，請重新簽一次。', bad: '資料不完整，請重新填一次。' }[r.why];
+  if (r.why === 'expired') return note('畫面放太久了', '請重新掃描 QR code，再簽一次。');
+  if (r.why === 'after') return note('簽到已經結束', '剛才的簽名沒有送出，請找現場工作人員補簽。');
+  if (!S.ev || !S.ev.pass) return note('沒有簽到成功', m || '請找現場工作人員。', '重新整理');
+  S.msg = m || '沒有簽到成功，請再試一次。'; S.q = ''; S.group = null; S.list = null;
+  if (S.ev.groups.length) pick(); else walkin();
+}
+function done(r) {
+  draw('<div class="mid"><div class="seal"><span>簽到<br>完成</span></div><h2 class="who">' + esc(r.name) + '</h2><p class="sub">' + esc(r.at) + ' 簽到</p><p style="margin:0">可以關閉這個畫面了。</p></div>', '<button id="nx">換下一位簽到</button>');
+  $('nx').onclick = () => { S.who = null; S.q = ''; S.group = null; S.list = null; S.walk = { name: '', unit: '' }; start(); };
+}
+start();
+}
+</script>
+</body>
+</html>
