@@ -10,7 +10,8 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#fff;color:#161c33;font:17px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%}
+body{background:#fff;color:#161c33;font:17px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
 #app{min-height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
 header{background:#1f3283;color:#fff;padding:22px 22px 18px}
 h1{margin:0;font-size:25px;line-height:1.3;font-weight:900}
@@ -152,10 +153,11 @@ function sigPad(svg, change) {
   const path = svg.querySelector('path'); let d = [], pts = 0, last = null, id = null;
   const show = () => { path.setAttribute('d', d.join(' ') || 'M0 0'); path.style.display = d.length ? '' : 'none'; change(pts > 5); };
   const at = (e) => { const r = svg.getBoundingClientRect(), k = Math.min(r.width / 600, r.height / 500), ox = (r.width - 600 * k) / 2, oy = (r.height - 500 * k) / 2; return [Math.max(0, Math.min(600, Math.round((e.clientX - r.left - ox) / k))), Math.max(0, Math.min(500, Math.round((e.clientY - r.top - oy) / k)))]; };
+  for (const n of ['touchstart', 'touchmove']) svg.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // 避免手機跳出選取文字
   svg.onpointerdown = (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { svg.setPointerCapture(id); } catch (x) {} last = at(e); d.push('M' + last.join(' ') + ' L' + last.join(' ')); pts++; show(); };
   svg.onpointermove = (e) => {
     if (e.pointerId !== id) return; e.preventDefault();
-    for (const c of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) { const p = at(c); if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 5 || pts > 2200) continue; d.push('L' + p.join(' ')); last = p; pts++; }
+    for (const c of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) { const p = at(c); if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 3 || pts > 2200) continue; d.push('L' + p.join(' ')); last = p; pts++; }
     show();
   };
   svg.onpointerup = svg.onpointercancel = (e) => { if (e.pointerId === id) id = null; };
