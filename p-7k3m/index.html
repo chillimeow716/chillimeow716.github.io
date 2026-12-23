@@ -115,6 +115,10 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;fon
 </section>
 
 <section id="p-set" hidden>
+  <form id="lock"><h2>設定已上鎖</h2>
+    <label class="f">請輸入館員管理密碼<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label>
+    <button class="main big">解鎖</button><p id="pe" role="alert"></p><p class="sub">離開設定頁就會自動上鎖。盤點不需要用到這裡。</p></form>
+  <div id="open" hidden>
   <h2>回填到學校圖書系統</h2>
   <p>在系統的清點作業按「EXCEL 匯入」→「匯出」，把下載的檔案選進來。這裡會在 I 欄填好結果（正常 1、破損 3），再匯回系統。沒盤到的留白。</p>
   <label class="file main big">選系統匯出的清點檔<input type="file" id="fill" accept=".xls,.xlsx"></label>
@@ -126,6 +130,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;fon
   <h2>重新開始一輪</h2>
   <p>只清掉這支手機上的紀錄，已上傳的會再下載回來。全館要重新盤一輪，請館員在試算表執行 newRound。</p>
   <button id="wipe" style="color:var(--bad)">清除這支手機的紀錄</button>
+</div>
 </section>
 </div>
 </main>
@@ -133,6 +138,6 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;fon
 <div id="msg" role="status" hidden></div>
 <dialog id="dlg"><p id="dt"></p><div class="row"><button id="dn">取消</button><button id="dy" class="main">確定</button></div></dialog>
 <script src="zxing.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

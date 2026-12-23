@@ -457,11 +457,20 @@ async function newBooks(f) {
 let mt;
 function say(t, ms = 3000) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(mt); mt = setTimeout(() => $('msg').hidden = true, ms); }
 const ask = (t, yes = '確定') => new Promise(ok => { $('dt').textContent = t; $('dy').textContent = yes; const d = $('dlg'); let a = false; $('dy').onclick = () => { a = true; d.close(); }; $('dn').onclick = () => d.close(); d.onclose = () => ok(a); d.showModal(); });
+// 設定頁的管理密碼：防止誤觸用。cfg 裡只有指紋，密碼不寫在程式裡
+function lockSet(on) { $('lock').hidden = !on; $('open').hidden = on; $('pin').value = ''; $('pe').textContent = ''; }
+$('lock').onsubmit = async e => {
+  e.preventDefault(); const v = $('pin').value.normalize('NFKC').trim();
+  if (!cfg?.pin) return $('pe').textContent = '還沒讀到最新設定，請連上網路後重新整理。';
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cfg.ps + v)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (h === cfg.pin) { lockSet(false); $('pin').blur(); } else { $('pin').value = ''; $('pe').textContent = '密碼不對，請再試一次。'; }
+};
 function page(p) {
   if (p === 'scan' && !zone) { say('請先選一區，再按「開始盤點」。'); p = 'start'; }
   for (const x of ['start', 'scan', 'list', 'all', 'set']) $('p-' + x).hidden = x !== p;
   document.querySelectorAll('nav button').forEach(b => b.dataset.p === p ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (p !== 'scan') camOff();
+  lockSet(true);   // 每次切換頁面，設定都重新上鎖
   if (p === 'list') { shown = 100; drawList(); }
   if (p === 'all') drawAll();
   scrollTo(0, 0);
