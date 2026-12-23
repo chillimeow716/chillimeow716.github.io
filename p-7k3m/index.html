@@ -36,6 +36,7 @@ nav button[aria-current=page]{color:var(--blue);box-shadow:inset 0 4px var(--blu
 #res strong{font-size:20px;display:block;line-height:1.3;overflow-wrap:anywhere}
 #res .st{font-weight:700;font-size:17px}
 #res.ok{border-color:var(--ok);background:#e6f5ec}#res.ok .st{color:var(--ok)}
+#res.dup{border-color:#3d6fb4;background:#e4eefb}#res.dup .st{color:#1f4f8f}
 #res.warn{border-color:#e08a00;background:#fff3dc}#res.warn .st{color:var(--warn)}
 #res.bad{border-color:var(--bad);background:#fdeae8}#res.bad .st{color:var(--bad)}
 ul.l{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px}
@@ -46,11 +47,19 @@ ul.l div{flex:1;overflow-wrap:anywhere}ul.l small{display:block;color:var(--sub)
 .note{background:#fff3dc;border-radius:10px;padding:10px 12px;font-size:16px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;z-index:9;max-width:600px;margin:auto}
 dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,90vw);color:var(--ink)}dialog::backdrop{background:#0008}
+#net{float:right;font-size:14px;font-weight:600;background:#ffffff2b;border-radius:20px;padding:3px 11px}#net.off{background:#b3261e}
+nav button{padding:4px;min-width:0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;font-size:16px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}td:nth-child(2),td:nth-child(3),th:nth-child(2),th:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zb{display:block;height:9px;background:#e3e8ee;border-radius:5px;margin:6px 0;overflow:hidden}.zb i{display:block;height:100%;background:var(--ok)}
+.tag{font-size:14px;font-weight:600;border-radius:6px;padding:1px 8px;margin-left:8px;background:#e8ebef;color:#47525f}.tag.y{background:#fff3dc;color:#8a4700}.tag.g{background:#dff3e7;color:#14613a}
+.bt{display:flex;flex-direction:column;gap:6px}.bt button{min-height:44px;padding:4px 10px;font-size:15px}
+.snd{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:900px){main{max-width:1060px}#zones{display:grid;grid-template-columns:1fr 1fr}#p-start,#p-scan,#p-set{max-width:640px;margin:auto}}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><h1 id="title">圖書盤點</h1><div id="prog" hidden><span id="progt"></span><div class="bar"><i id="progi"></i></div></div></header>
+<header><span id="net" hidden></span><h1 id="title">圖書盤點</h1><div id="prog" hidden><span id="progt"></span><div class="bar"><i id="progi"></i></div></div></header>
 <main>
 <form id="gate" hidden>
   <label class="f">請輸入盤點密碼<input id="pw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
@@ -62,13 +71,17 @@ dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,90vw);color:
 <section id="p-start">
   <p id="load">館藏清單載入中…</p>
   <label class="f">這次盤哪一區？<select id="zone"></select></label>
-  <label class="f">盤點人（可不填）<input id="who" maxlength="20" autocomplete="off" placeholder="例如：志工 小美"></label>
+  <label class="f">盤點人（請填名字）<input id="who" maxlength="20" autocomplete="off" placeholder="例如：志工 小美"></label>
   <button class="main big" id="go" disabled>開始盤點</button>
+  <h2>先試聽聲音</h2>
+  <div class="snd"><button data-s="ok">盤到了</button><button data-s="dup">刷過了</button><button data-s="warn">放錯區</button><button data-s="bad">查不到、刷錯碼</button></div>
+  <p class="sub">聽不到時，請把手機音量調大。</p>
   <h2>怎麼用</h2>
-  <p>從書架左上往右下，一本一本把登錄號條碼對準黃框。聽到「嗶」就是盤到了。</p>
+  <p>從書架左上往右下，一本一本把登錄號條碼對準黃框。「嗶」一聲是盤到了，「嘟嘟」兩聲是刷過了。</p>
   <p>也可以用藍牙條碼機：先和手機配對，開始盤點後直接刷。</p>
   <p>刷完一層，按「這層刷完」，把畫面上的數字和實際本數對一下。</p>
-  <p class="note">紀錄存在這支手機裡。每次盤完，請到「結果」按「傳給別人／備份」。</p>
+  <p class="note" id="n-off">紀錄存在這支手機裡。每次盤完，請到「結果」按「傳給別人／備份」。</p>
+  <p class="note" id="n-on" hidden>右上角顯示「已同步」，代表紀錄已經傳上去了。看到「等待上傳」時，先不要關掉網頁。</p>
 </section>
 
 <section id="p-scan" hidden>
@@ -90,6 +103,14 @@ dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,90vw);color:
   <div class="row" style="margin-top:8px"><label class="file">合併別支手機的結果<input type="file" id="merge" accept=".txt,text/plain" multiple></label></div>
 </section>
 
+<section id="p-all" hidden>
+  <div class="nums"><div><b id="a1">0</b>全館應有</div><div><b id="a2">0</b>已盤到</div><div><b id="a3">0%</b>完成</div></div>
+  <h2>誰在盤點</h2>
+  <table><thead><tr><th>盤點人</th><th>今天</th><th>全部</th><th>最後位置</th></tr></thead><tbody id="people"></tbody></table>
+  <h2>各區狀況</h2>
+  <ul class="l" id="zones"></ul>
+</section>
+
 <section id="p-set" hidden>
   <h2>回填到學校圖書系統</h2>
   <p>在系統的清點作業按「EXCEL 匯入」→「匯出」，把下載的檔案選進來。這裡會在 I 欄填好結果（正常 1、破損 3），再匯回系統。沒盤到的留白。</p>
@@ -100,15 +121,15 @@ dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,90vw);color:
   <p>選系統匯出的館藏 Excel，新書和借出狀態就會更新。全館檔案很大，建議用電腦或較新的手機。</p>
   <div class="row"><label class="file">選館藏 Excel<input type="file" id="newbooks" accept=".xls,.xlsx"></label><button id="orig">換回內建清單</button></div>
   <h2>重新開始一輪</h2>
-  <p>清掉這支手機上所有盤點紀錄。請先備份。</p>
-  <button id="wipe" style="color:var(--bad)">清除全部紀錄</button>
+  <p>只清掉這支手機上的紀錄，已上傳的會再下載回來。全館要重新盤一輪，請館員在試算表執行 newRound。</p>
+  <button id="wipe" style="color:var(--bad)">清除這支手機的紀錄</button>
 </section>
 </div>
 </main>
-<nav hidden><button data-p="start">選區</button><button data-p="scan">盤點</button><button data-p="list">結果</button><button data-p="set">設定</button></nav>
+<nav hidden><button data-p="start">選區</button><button data-p="scan">盤點</button><button data-p="list">結果</button><button data-p="all">總覽</button><button data-p="set">設定</button></nav>
 <div id="msg" role="status" hidden></div>
 <dialog id="dlg"><p id="dt"></p><div class="row"><button id="dn">取消</button><button id="dy" class="main">確定</button></div></dialog>
 <script src="zxing.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
