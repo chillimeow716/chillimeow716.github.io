@@ -294,7 +294,7 @@ function mark(no) { put({ no, s: 1, t: Date.now(), z: zone, who: me() }); head()
 
 // ---- 線上連動 ----
 // 每筆紀錄 y=1 代表已送到雲端。取消的紀錄用 s=0 送出去，送到後才從手機刪掉。
-let cur = { since: 0, round: '' }, conf = {}, busy = false, timer = 0, lastOk = 0, fails = 0;
+let cur = { since: 0, round: '' }, conf = {}, busy = false, timer = 0, lastOk = 0, fails = 0, loading = true;
 const outbox = new Map();
 const online = () => !!cfg?.url;
 function put(r) { r.y = 0; outbox.delete(r.no); scans.set(r.no, r); save(s => s.put(r)); kick(); }
@@ -307,6 +307,11 @@ function badge() {
   const n = online() ? pending() : 0, el = $('net'); el.hidden = !online(); $('n-on').hidden = !online(); $('n-off').hidden = online();
   el.textContent = fails > 1 ? `離線中，${n} 筆等待上傳` : n ? `${n} 筆上傳中` : lastOk ? '已同步' : '連線中';
   el.className = fails > 1 ? 'off' : '';
+  const s = $('cloud'); s.className = 'note' + (fails ? ' off' : '');
+  s.textContent = !online() ? '這支手機沒有連到雲端，只看得到自己盤的。請重新整理網頁。'
+    : fails ? '連不到雲端，下面的數字可能不完整。請檢查網路，再按「重新下載」。'
+    : loading ? '正在下載雲端紀錄，數字還會增加，請稍等…'
+    : `已和雲端同步，${new Date(lastOk).toLocaleTimeString('zh-TW', { hour12: false })}，共 ${scans.size.toLocaleString()} 本紀錄。`;
 }
 async function push() {
   clearTimeout(timer);
@@ -331,17 +336,18 @@ async function push() {
       if (s === 0) { if (scans.delete(no)) dels.push(no); }
       else { const n = { no, s, t, z, who, y: 1 }; scans.set(no, n); writes.push(n); }
     }
-    cur = { since: j.since, round: j.round }; const back = new Set(writes.map(r => r.no));
+    cur = { since: j.since, round: j.round, n: scans.size }; const back = new Set(writes.map(r => r.no));
     await tx('scans', 'readwrite', s => { dels.forEach(n => back.has(n) || s.delete(n)); writes.forEach(r => scans.get(r.no) === r && s.put(r)); });
     await tx('kv', 'readwrite', k => { k.put(cur, 'cur'); k.put(conf, 'conf'); });
-    lastOk = Date.now(); fails = 0; more = j.more || pending() > 0;
-    if (j.rows.length || reset) { head(); if (!$('p-all').hidden) drawAll(); if (!$('p-list').hidden) drawList(); }
+    const first = !lastOk; lastOk = Date.now(); fails = 0; more = j.more || pending() > 0; loading = !!j.more;
+    if (j.rows.length || reset || first) { head(); if (!$('p-all').hidden) drawAll(); if (!$('p-list').hidden) drawList(); }
   } catch (e) { fails++; console.warn('sync', e.message); if (e.message === 'token') say('連線設定不對，請通知館員。', 6000); }
   busy = false; badge();
   clearTimeout(timer); if (!document.hidden) timer = setTimeout(push, more && !fails ? 500 : fails ? Math.min(60000, 5000 * fails) : $('p-all').hidden ? 20000 : 10000);
 }
 
 // ---- 總覽 ----
+$('again').onclick = () => { if (!online()) return location.reload(); cur.since = 0; loading = true; fails = 0; badge(); push(); };
 const day = t => new Date(t).toDateString();
 function drawAll() {
   const Z = {}, P = {}, today = day(Date.now()); let got = 0, wt = 0;
@@ -352,7 +358,7 @@ function drawAll() {
     else if (b) { got++; const c = Z[b.z] ||= { n: 0, w: {}, t: 0 }; c.n++; c.w[who] = (c.w[who] || 0) + 1; if (r.t > c.t) c.t = r.t; }
   }
   const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
-  $('a1').textContent = books.size.toLocaleString(); $('a2').textContent = got.toLocaleString(); $('a4').textContent = wt.toLocaleString(); $('a3').textContent = (books.size ? got / books.size * 100 : 0).toFixed(1) + '%';
+  $('a1').textContent = books.size.toLocaleString(); const dash = online() && !lastOk && !scans.size; $('a2').textContent = dash ? '…' : got.toLocaleString(); $('a4').textContent = dash ? '…' : wt.toLocaleString(); $('a3').textContent = (books.size ? got / books.size * 100 : 0).toFixed(1) + '%';
   $('people').replaceChildren(...Object.entries(P).sort((a, b) => b[1].t - a[1].t).map(([w, p]) => { const tr = el('tr'); tr.append(el('td', w), el('td', p.d.toLocaleString()), el('td', p.n.toLocaleString()), el('td', `${ZN[p.z] || ''} ${when(p.t)}`)); return tr; }));
   $('zones').replaceChildren(...ZONES.filter(([k]) => counts[k]).map(([k, n]) => {
     const s = stats(k), c = Z[k], cf = conf[k], li = el('li'), d = el('div'), bar = el('span', null, 'zb'), i = el('i'); i.style.width = (s.all ? s.got / s.all * 100 : 0) + '%'; bar.append(i);
@@ -501,6 +507,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { cam
     const text = await tx('kv', 'readonly', k => k.get('books'));
     akey = await tx('kv', 'readonly', k => k.get('key'));
     cur = await tx('kv', 'readonly', k => k.get('cur')) || cur;
+    // 手機裡的紀錄比上次同步時少（被清掉或沒存成），就從頭重新下載，不會只顯示 0
+    if (!(scans.size >= cur.n)) cur.since = 0;
     for (const [z, c] of Object.entries(await tx('kv', 'readonly', k => k.get('conf')) || {})) conf[z] = c;
     if (!text || !akey) return gate(true);
     cfg = await tx('kv', 'readonly', k => k.get('cfg')) || null;
