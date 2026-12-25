@@ -58,6 +58,7 @@ canvas{image-rendering:pixelated}
 <h1>墨墨與失序之夜</h1>
 <p>閉館後，三樓第 17 號書架的標示不見了。索書號開始鬆脫，歪理變成怪物到處走。走完兩層樓，學會真正的館規，把五道光找回來。</p>
 <div class="row"><input id="pname" maxlength="10" placeholder="你的名字" aria-label="你的名字" autocomplete="off"><div class="row" id="avs" role="group" aria-label="選角色"></div></div>
+<div class="row seg" id="mods" role="group" aria-label="玩法"></div>
 <div class="row seg" id="difs" role="group" aria-label="難度"></div>
 <div class="row"><button class="btn" id="newg">開始新的一夜</button><button class="btn alt" id="cont" hidden>接著上次玩</button></div>
 <p class="small">大約半小時，進度會自動存在這台裝置。角色和劇情是虛構的，館規和分類是真的。</p>
@@ -82,7 +83,7 @@ canvas{image-rendering:pixelated}
 @media(max-width:420px){#stat{width:142px}#quest{font-size:13px}}
 </style>
 <canvas id="world" aria-label="圖書館地圖"></canvas>
-<div id="hud" hidden><div id="stat"><b id="hn"></b><div class="bar"><i id="hb"></i></div><div class="bar x"><i id="xb"></i></div><div id="lights" aria-label="找回的光"></div></div><div id="quest" aria-live="polite"></div><div id="hbtns"><button id="bmenu">手帳</button><button id="bsnd" aria-pressed="false">音樂</button></div></div>
+<div id="hud" hidden><div id="stat"><b id="hn"></b><div class="bar"><i id="hb"></i></div><div class="bar x"><i id="xb"></i></div><div id="lights" aria-label="找回的光"></div></div><div id="quest" aria-live="polite"></div><div id="hbtns"><button id="bmenu">手帳</button><button id="bscan">掃描</button><button id="bsnd" aria-pressed="false">音樂</button></div></div>
 <div id="pad" hidden></div><button id="abtn" hidden>調查</button>
 <div id="toast" role="status" hidden></div>
 
@@ -117,6 +118,8 @@ canvas{image-rendering:pixelated}
 .card.wide{grid-column:1/-1;font-weight:700}
 .sk{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sk button{flex:1 1 28%;min-height:46px;border:2px solid #3f7274;background:#174043;border-radius:8px;color:var(--paper);padding:4px 6px;font-size:14px;line-height:1.3}.sk button:disabled{opacity:.4}
 .mine{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:8px}.mine .bar{flex:1;margin-top:8px}
+.cam{position:relative;height:min(46vh,380px);background:#051214;border-radius:10px;overflow:hidden;margin:10px 0;display:grid;place-items:center}.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam span{position:relative;padding:20px;text-align:center}
+#ccode,.rec input{min-height:46px;width:9em;border:2px solid var(--dw);border-radius:6px;background:#fffaf0;color:var(--ink);padding:6px 12px;font-size:16px}
 /* puzzles */
 .slip button{display:grid;grid-template-columns:6.2em 1fr;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px dashed #b79d68;background:none;padding:11px 4px;color:var(--ink);min-height:46px}.slip button:hover{background:#ffe3cf}.slip em{font-style:normal;color:#7a6440}
 .dots{display:flex;gap:6px;margin:8px 0}.dots i{width:26px;height:8px;border-radius:4px;background:#2b5557}.dots i.on{background:var(--leaf)}
@@ -201,13 +204,26 @@ const CLS=['總類','哲學','宗教','自然科學','應用科學','社會科�
 const FACE=n=>n==1?0:n<6?1:n==6?2:n<10?3:n<13?4:n<17?5:n==17?-1:n<21?6:7;
 const PAGES=[['第 1 頁','想弄懂「我為什麼會這樣想」的書，\n住在幾字頭？'],['第 2 頁','寫臺灣故事的史地書，\n住在幾字頭？'],['第 3 頁','沒有人等的那本書，\n你可以再留它幾次？'],['第 4 頁','一面黑白的字，\n值幾塊錢？']],CODE='1712';
 
+/* 現場尋寶：c 是 QR 碼代碼，改了要重印海報。page 是給第幾張殘頁（0 起算） */
+const SITE=[
+{id:'desk',c:'K7MQ',w:'二樓借還書櫃台',page:2,r:'借走一本書、還回一本書，都要經過我這裡。',q:'看看櫃台附近的借書流程，或問問館員：學生一次最多可以借幾本？',o:['5 本','10 本','20 本'],a:1},
+{id:'copy',c:'R4TX',w:'二樓影印區',page:3,r:'先餵我硬幣，我才肯吐出紙來。',q:'找找影印區的說明：彩色列印，要用哪一種來源？',o:['電子檔','紙本','兩種都可以'],a:0},
+{id:'comic',c:'W9HE',w:'二樓漫畫區',r:'這裡的書最多圖，可是一本都不能帶回家。',q:'低頭看看：漫畫區的地板是哪一種？',o:['地毯','磁磚','木地板'],a:2},
+{id:'pc',c:'V3NP',w:'二樓電腦教室',r:'一排一排的螢幕，還有一扇怕你忘記密碼的門。',q:'站在門口看：電腦教室的地板，和外面比起來？',o:['比較高','比較低','一樣高'],a:1},
+{id:'phil',c:'H6CY',w:'三樓 2 號書架（1 哲學）',page:0,r:'想弄懂自己，就去三樓找「1」。',q:'看看書架側邊：標著「1 哲學」的書架，從 2 號開始一共有幾面？',o:['2 面','4 面','8 面'],a:1},
+{id:'world',c:'P8JD',w:'三樓 24 號書架（7 世界史地）',page:1,r:'臺灣的山城和遠方的國家，都住在這一類的最後一面。',q:'書架側邊的號碼，編到最後是幾號？',o:['20 號','24 號','30 號'],a:1},
+{id:'lit',c:'T5WK',w:'三樓後區書架（8 語文）',r:'全館最多書的一類，每一座的牌子都長得一樣。',q:'往後走走看：8 語文的後面，接著是哪一類？',o:['7 世界史地','0 總類','9 美術'],a:2},
+{id:'key',c:'M2XA',w:'三樓 17 號書架',key:1,r:'五道光亮了以後，去找那面沒有名字的書架。',q:'仔細看 17 號的側板，上面標著哪一類？',o:['5 社會科學','6 中國史地','什麼都沒有寫'],a:2}];
+/* 完成紀錄的接收網址（Apps Script 部署後貼在引號裡）。留空就不會出現送出表單 */
+const RECORD_URL='';
+
 /* ===== 工具 ===== */
 const $=s=>document.querySelector(s),R=n=>Math.floor(Math.random()*n),pickR=a=>a[R(a.length)],sleep=t=>new Promise(r=>setTimeout(r,window.__fast?0:t));
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SAVE='momo-night-1';let G=null,busy=true,playing=false;
 const DIF=[['輕鬆','沒有倒數，受傷較少'],['標準','部分怪物會倒數'],['挑戰','每題 14 秒，受傷加倍']];
-const fresh=()=>({name:'',av:0,dif:1,hp:60,max:60,lv:1,xp:0,foc:3,map:'f2',x:10,y:21,cards:[],lights:{},pages:[],books:{},f:{},killed:[],marks:2,seen:{},st:{wrong:0,right:0,win:0,best:0,down:0,t:0},life:null});
+const fresh=()=>({name:'',av:0,dif:1,hp:60,max:60,lv:1,xp:0,foc:3,map:'f2',x:10,y:21,cards:[],lights:{},pages:[],books:{},f:{},killed:[],marks:2,seen:{},st:{wrong:0,right:0,win:0,best:0,down:0,t:0},life:null,on:0,sites:{},wr:{},rt:{},id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),sent:''});
 const save=()=>{if(!G||!playing)return;G.x=P.x;G.y=P.y;try{localStorage.setItem(SAVE,JSON.stringify(G))}catch(e){}};
 const nL=()=>Object.keys(G.lights).length,has=c=>G.cards.includes(c);
 
@@ -375,11 +391,12 @@ $('#pad').addEventListener('pointermove',e=>{if(keyD==null)return;const b=docume
 $('#abtn').onclick=()=>act();
 W.addEventListener('pointerdown',e=>{if(playing&&!busy)tap(Math.floor((e.clientX*dpr+draw.cx)/(T*S)),Math.floor((e.clientY*dpr+draw.cy)/(T*S)))});
 $('#bsnd').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!='true';e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.style.background=on?'#9cc05f':'';music(on)};
+$('#bscan').onclick=()=>{if(!busy)run(scan)};
 $('#bmenu').onclick=()=>{if(!busy)run(menu)};
 
 /* ===== 介面 ===== */
-function hud(){$('#hn').textContent=`${G.name}　Lv.${G.lv}`;$('#hb').style.width=100*G.hp/G.max+'%';$('#xb').style.width=100*G.xp/(30*G.lv)+'%';$('#lights').innerHTML=Object.entries(LIGHT).map(([k,v])=>`<i title="${v[0]}之光" style="${G.lights[k]?`background:${v[1]};box-shadow:0 0 0 2px ${v[1]}66`:''}"></i>`).join('');$('#quest').textContent=quest()}
-function quest(){if(G.f.end)return`失序平靜下來了。${G.cards.length<25?`館規卡還差 ${25-G.cards.length} 張，去看看牌子吧。`:'可以自由逛逛。'}`;if(G.map=='dr')return G.f.boss?'':'踩著書頁往上走。每一步選「比現在大、而且最接近」的號碼。';const n=nL();if(!G.f.start)return'和墨墨說話。';if(n<5){const t=[];if(!G.lights.desk)t.push('櫃台');if(!G.lights.copy)t.push('影印區');if(!G.lights.pc)t.push('電腦教室');if(!G.lights.heart)t.push(G.f.dir?`三個影子 ${['h1','h2','h3'].filter(k=>G.f[k]).length}/3`:'辦公室');if(!G.lights.shelf)t.push(G.f.lead?(Object.values(G.books).filter(v=>v==2).length<6?`三樓：把書送回家 ${Object.values(G.books).filter(v=>v==2).length}/6`:'三樓：回去找組長'):'三樓組長');return`還差 ${5-n} 道光：${t.join('、')}`}return G.pages.length<4?`五道光都亮了。再找 ${4-G.pages.length} 張發光的殘頁，才能打開三樓 17 號書架。`:'帶著四張殘頁，去三樓的 17 號書架。'}
+function hud(){$('#bscan').hidden=!(G.on||nS());$('#hn').textContent=`${G.name}　Lv.${G.lv}`;$('#hb').style.width=100*G.hp/G.max+'%';$('#xb').style.width=100*G.xp/(30*G.lv)+'%';$('#lights').innerHTML=Object.entries(LIGHT).map(([k,v])=>`<i title="${v[0]}之光" style="${G.lights[k]?`background:${v[1]};box-shadow:0 0 0 2px ${v[1]}66`:''}"></i>`).join('');$('#quest').textContent=quest()}
+function quest(){if(G.f.end)return`失序平靜下來了。${G.cards.length<25?`館規卡還差 ${25-G.cards.length} 張，去看看牌子吧。`:'可以自由逛逛。'}`;if(G.map=='dr')return G.f.boss?'':'踩著書頁往上走。每一步選「比現在大、而且最接近」的號碼。';const n=nL();if(!G.f.start)return'和墨墨說話。';if(n<5){const t=[];if(!G.lights.desk)t.push('櫃台');if(!G.lights.copy)t.push('影印區');if(!G.lights.pc)t.push('電腦教室');if(!G.lights.heart)t.push(G.f.dir?`三個影子 ${['h1','h2','h3'].filter(k=>G.f[k]).length}/3`:'辦公室');if(!G.lights.shelf)t.push(G.f.lead?(Object.values(G.books).filter(v=>v==2).length<6?`三樓：把書送回家 ${Object.values(G.books).filter(v=>v==2).length}/6`:'三樓：回去找組長'):'三樓組長');return`還差 ${5-n} 道光：${t.join('、')}`}return G.pages.length<4?`五道光都亮了。再找 ${4-G.pages.length} 張${G.on?'殘頁，本尊在真的圖書館裡。謎語看手帳':'發光的殘頁，才能打開三樓 17 號書架'}。`:G.on&&!G.sites.key?'去真正的 17 號書架前，掃描 QR 碼。':'帶著四張殘頁，去三樓的 17 號書架。'}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,1900)}
 const WHO={mo:['墨墨','momo',0],asst:['助理','asst'],lead:['組長','lead'],dir:['主任','dir'],snr:['學長','snr'],cat:['阿花','cat',0],sh:['影子','shade',0],boss:['失序','boss',0]};
 function say(who,text,opts){return new Promise(res=>{const w=who=='me'?[G.name,'pl',G.av,0,0]:WHO[who];$('#dbox').className=w?'':'nar';if(w){face($('#dp'),...w.slice(1));$('#dn').textContent=w[0]}const p=$('#dt'),dc=$('#dc');dc.innerHTML='';$('#dm').hidden=true;$('#dlg').hidden=false;let i=window.__fast?text.length:0,done=false;const fin=()=>{done=true;clearInterval(iv);p.textContent=text;if(opts){dc.innerHTML=opts.map((o,k)=>`<button data-k="${k}">${esc(o)}</button>`).join('')}else $('#dm').hidden=false};const iv=setInterval(()=>{i+=2;p.textContent=text.slice(0,i);if(i>=text.length)fin()},28);if(i)fin();else p.textContent='';
@@ -418,7 +435,7 @@ if(s=='flee'){a='flee';break}if(s=='light'){G.foc-=2;shuf([...el.querySelectorAl
 if(s=='breath'){G.foc-=2;G.hp=Math.min(G.max,G.hp+22)}if(s=='mark'){G.marks--;G.hp=Math.min(G.max,G.hp+Math.ceil(G.max/2))}
 el.querySelector('[data-s=light]').disabled=G.foc<2||twin||s=='light';el.querySelector('[data-s=breath]').disabled=G.foc<2;const mk=el.querySelector('[data-s=mark]');mk.disabled=!G.marks;bars();hud()}
 clearInterval(tm);if(a=='flee'){out='flee';hurt(4);break}
-const good=a==ans;if(good){combo++;G.st.right++;G.st.best=Math.max(G.st.best,combo);G.foc=Math.min(5,G.foc+1);const dm=Math.round((13+3*G.lv)*(1+.2*Math.min(4,combo-1)));hp-=dm;fc.classList.remove('hit');void fc.offsetWidth;fc.classList.add('hit');sfx('ok')}else{combo=0;G.st.wrong++;hurt(11*(D.atk||1));if(k=='worm')hp=Math.min(mx,hp+8);sfx('no')}
+const good=a==ans;{const w=good?G.rt:G.wr;w[c[0]]=(w[c[0]]||0)+1}if(good){combo++;G.st.right++;G.st.best=Math.max(G.st.best,combo);G.foc=Math.min(5,G.foc+1);const dm=Math.round((13+3*G.lv)*(1+.2*Math.min(4,combo-1)));hp-=dm;fc.classList.remove('hit');void fc.offsetWidth;fc.classList.add('hit');sfx('ok')}else{combo=0;G.st.wrong++;hurt(11*(D.atk||1));if(k=='worm')hp=Math.min(mx,hp+8);sfx('no')}
 bars();el.innerHTML=`<div class="claim">${good?(c[1]&&!twin?'沒錯，這句是真的。':'說得好！'):a=='time'?'時間到了……':c[1]&&!twin?'這句其實是對的。':'不對，再記一次。'}</div><div class="sheet"><b>${CARD[c[0]][0]}</b><br>${CARD[c[0]][1]}</div><button class="btn" id="nx">${hp<=0?'結束對戰':'下一回合'}</button>`;await click(el,'#nx');
 if(G.hp<=0)out='lose';else if(hp<=0)out='win'}
 clearInterval(an);shut();if(out=='win'&&k!='boss'){G.st.win++;const m=R(3)==0;if(m)G.marks++;await say(null,`${D.n}化成一小團乾淨的墨水。${m?'\n撿到一枚書籤。':''}`);await xp(12)}return out}
@@ -457,13 +474,25 @@ async function pzCode(){const p=panel(`<h2>第 17 號書架</h2><p>空白的標�
 for(;;){const b=await click(p,'[data-u],[data-w],[data-go]');if(b.dataset.u){const i=b.dataset.u;v[i]=(v[i]+1)%10;$('#cd'+i).textContent=v[i];continue}if(b.dataset.w){const i=b.dataset.w;v[i]=(v[i]+9)%10;$('#cd'+i).textContent=v[i];continue}if(b.dataset.go=='0'){shut();return false}if(v.join('')==CODE){sfx('get');shut();return true}sfx('no');G.st.wrong++;p.querySelector('.msg').textContent=`有 ${v.filter((x,i)=>x==CODE[i]).length} 格是對的。`}}
 
 /* ===== 劇情與調查 ===== */
-const getPage=async(i,t)=>{if(G.pages.includes(i))return;G.pages.push(i);sfx('get');await say(null,`${t}\n\n殘頁・${PAGES[i][0]}\n「${PAGES[i][1].replace('\n','')}」\n（${G.pages.length}／4，寫在手帳裡）`)};
+const nS=()=>Object.keys(G.sites).length;
+const getPage=async(i,t,real)=>{if(G.pages.includes(i))return;if(G.on&&!real){const q=SITE.find(z=>z.page===i);G.f['q'+i]=1;return say('mo',`${t}\n可是伸手一碰就散了，這只是影子。真的殘頁，藏在現實的圖書館裡：\n「${q.r}」\n找到那裡的 QR 碼，按「掃描」。`)}G.pages.push(i);sfx('get');await say(null,`${t}\n\n殘頁・${PAGES[i][0]}\n「${PAGES[i][1].replace('\n','')}」\n（${G.pages.length}／4，寫在手帳裡）`)};
 async function intro(){busy=true;await talk([null,'放學後，你在二樓期刊區睡著了。醒來時，燈已經熄了。'],['mo','噓……你醒了？我是墨墨，住在這間圖書館裡。'],['mo','八月的時候，有一群新生幫我找回了力氣。可是今天晚上，三樓 17 號書架的標示突然不見了。'],['mo','書架一沒有名字，索書號就一個一個鬆開。那些「沒關係吧」「不會怎樣吧」的歪理，全都跑了出來。'],['me','我能做什麼？']);
-await say('mo','歪理最怕真正的館規。我先教你三張館規卡，其他的，要你去問館裡的人。');await learn('food','quiet','care');await talk(['mo','館裡的人今天晚上也被困住了。紅色驚嘆號，就是有事要辦的地方。'],['mo','走路用方向鍵，或直接點地圖。靠近人和東西，按「調查」。路上看到怪物，碰到就會開始對話戰。'],['mo','累了就坐沙發，體力會回滿。走吧，我跟著你。']);G.f.start=1;F.x=9;F.y=21;busy=false;refresh();spawn();P.inv=3;save()}
+await say('mo','歪理最怕真正的館規。我先教你三張館規卡，其他的，要你去問館裡的人。');await learn('food','quiet','care');if(G.on)await say('mo','還有一件事：這次的殘頁，有一半掉進了現實。館裡藏了八個 QR 碼，要靠你真的走過去找。謎語寫在手帳裡，找到就按右上角的「掃描」。走路小心，也記得輕聲。');await talk(['mo','館裡的人今天晚上也被困住了。紅色驚嘆號，就是有事要辦的地方。'],['mo','走路用方向鍵，或直接點地圖。靠近人和東西，按「調查」。路上看到怪物，碰到就會開始對話戰。'],['mo','累了就坐沙發，體力會回滿。走吧，我跟著你。']);G.f.start=1;F.x=9;F.y=21;busy=false;refresh();spawn();P.inv=3;save()}
 async function trigger(t){await run(async()=>{if(t=='up'){enter('f3',3,29);if(!G.f.v3){G.f.v3=1;await say('mo','三樓是書庫。24 面書架有號碼，後面是 8 類語文和 9 類美術。慢慢走，看側邊的標示。')}}else if(t=='down')enter('f2',3,26);
 else if(t.startsWith('st')){const i=+t[2],j=+t[3];if(j==SAFE[i]){sfx('ok');if(!(G.f.st>i))toast(STONES[i][j][1]+' 穩穩地浮著');G.f.st=i+1}else{sfx('no');G.st.wrong++;hurt(7);if(G.hp<=0)return faint();enter('dr',7,20);await say('mo',`${STONES[i][j][1]} 沉下去了。要比上一步大，而且是三本裡最接近的那一本。小數點一位一位比。`)}}})}
 async function pickSpot(k){if(k[0]=='b'){const i=+k[1],b=BOOKS[i];G.books[i]=1;sfx('get');await say(null,`撿到 ${b.t}。\n${b.torn?'書背的標籤掉了，看不到排架號。二樓的館藏查詢電腦可以查。':'排架號：'+b.n}`)}if(k=='p2')await getPage(2,'書架最深的角落，一張紙在發光。')}
-async function shelf(n,cls){if(n==17){if(G.f.end)return say('mo',`標示板上寫著「${G.name}的人生索書號」。再也不是空白的了。`);if(nL()<5)return say('mo','標示板是空的，摸起來冰冰的。五道光還沒集滿，它不理我們。');if(G.pages.length<4)return say('mo',`標示板上有四個空格。殘頁還差 ${4-G.pages.length} 張，找找看哪裡在發光。`);if(await pzCode()){await talk([null,'書架往兩邊滑開。後面不是牆，是一片由書頁組成的海。'],['mo','失序就在裡面。抓緊我。']);G.f.st=0;enter('dr',7,21);await say('mo','這裡的路是書鋪成的，從 100 出發。每一排選「比現在大、而且最接近」的那一本踩上去。')}return}
+const codeOf=t=>{t=String(t).trim().toUpperCase();const m=t.match(/[?&]S=([A-Z0-9]{4})\b/);return m?m[1]:/^[A-Z0-9]{4}$/.test(t)?t:''};
+async function doSite(code){const z=SITE.find(q=>q.c==code);if(!z)return say('mo','這不是墨墨的印記，再找找看。');if(G.sites[z.id])return say('mo',`「${z.w}」的印記已經拿到了。（${nS()}／${SITE.length}）`);
+await say('mo',`你真的走到${z.w}了！這裡有一個印記，要用眼睛看才答得出來。`);
+for(;;){const k=await say(null,z.q,z.o);if(k==z.a)break;sfx('no');G.st.wrong++;G.hp=Math.max(1,G.hp-4);hud();await say('mo','不對喔。不用急，再看仔細一點。')}
+G.sites[z.id]=1;sfx('get');if(z.page!=null&&!G.pages.includes(z.page))await getPage(z.page,`印記亮了，真正的殘頁掉進你手裡。（現場印記 ${nS()}／${SITE.length}）`,1);else if(z.key)await say('mo','印記變成一把小小的鑰匙。沒有名字的書架，記得你來過了。');else{G.marks+=2;G.max+=6;G.hp=G.max;await say(null,`印記亮了。得到兩枚書籤，體力上限也增加了。\n（現場印記 ${nS()}／${SITE.length}）`)}
+await xp(15);if(nS()==SITE.length)await say('mo','八個印記都到齊了！你已經用自己的腳，把這間圖書館走過一遍。')}
+let jq;const loadQR=()=>jq||(jq=new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';e.onload=ok;e.onerror=()=>{jq=null;no()};document.head.append(e)}));
+async function scan(){const p=panel(`<h2>掃描現場印記</h2><p>把鏡頭對準圖書館裡墨墨的 QR 碼。鏡頭打不開，就輸入海報上的四個字。</p><div class="cam"><video id="cam" playsinline muted></video><span id="cmsg">正在打開鏡頭…</span></div><form class="row" id="cf"><input id="ccode" maxlength="4" placeholder="四個字代碼" aria-label="四個字代碼" autocomplete="off" autocapitalize="characters"><button class="btn">送出</button><button class="btn alt" type="button" id="cx">先離開</button></form><p class="msg" id="cerr" role="alert"></p>`);
+let on=true,st=null;const code=await new Promise(res=>{$('#cx').onclick=()=>res('');$('#cf').onsubmit=e=>{e.preventDefault();const c=codeOf($('#ccode').value);if(SITE.some(z=>z.c==c))res(c);else $('#cerr').textContent='沒有這個代碼，請再看一次海報。'};
+(async()=>{try{if(!navigator.mediaDevices)throw 0;const[m]=await Promise.all([navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}),loadQR()]);if(!on){m.getTracks().forEach(t=>t.stop());return}st=m;const v=$('#cam');v.srcObject=m;await v.play();$('#cmsg').textContent='';const c=cv(10,10),x=c.getContext('2d',{willReadFrequently:true});const look=()=>{if(!on)return;if(v.videoWidth){const k=Math.min(1,640/v.videoWidth);c.width=v.videoWidth*k;c.height=v.videoHeight*k;x.drawImage(v,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),q=window.jsQR(d.data,c.width,c.height);if(q){const h=codeOf(q.data);if(SITE.some(z=>z.c==h))return res(h);$('#cerr').textContent='這不是墨墨的 QR 碼。'}}setTimeout(look,180)};look()}catch(e){const m=$('#cmsg');if(m)m.textContent='鏡頭打不開。請允許使用相機，或輸入代碼。'}})()});
+on=false;if(st)st.getTracks().forEach(t=>t.stop());shut();if(code)await doSite(code)}
+async function shelf(n,cls){if(n==17){if(G.f.end)return say('mo',`標示板上寫著「${G.name}的人生索書號」。再也不是空白的了。`);if(nL()<5)return say('mo','標示板是空的，摸起來冰冰的。五道光還沒集滿，它不理我們。');if(G.pages.length<4)return say('mo',`標示板上有四個空格。殘頁還差 ${4-G.pages.length} 張，找找看哪裡在發光。`);if(G.on&&!G.sites.key)return say('mo','殘頁齊了，可是少了一把鑰匙。走到真正的 17 號書架前面，掃那裡的 QR 碼。');if(await pzCode()){await talk([null,'書架往兩邊滑開。後面不是牆，是一片由書頁組成的海。'],['mo','失序就在裡面。抓緊我。']);G.f.st=0;enter('dr',7,21);await say('mo','這裡的路是書鋪成的，從 100 出發。每一排選「比現在大、而且最接近」的那一本踩上去。')}return}
 const mine=Object.keys(G.books).filter(i=>G.books[i]==1);const nm=`${n?n+' 號書架，':''}${cls} ${CLS[cls]}`;if(!mine.length)return say(null,nm+'。\n'+['百科、讀書方法，還有什麼都談一點的書。','想法、邏輯和心理學。','世界各地的信仰與神話。','數學、動植物、天文，電腦書也在這裡。','醫藥、料理、農業和工程。','教育、法律、經濟，還有大家怎麼一起生活。','中國的歷史與地理。','世界各國的歷史地理，臺灣也在這一類。','語言、詩、散文和小說，全館最多書的一類。','音樂、繪畫、攝影、電影和運動休閒。'][cls]);
 const r=await say(null,`${nm}。要把哪一本放進來？`,[...mine.map(i=>BOOKS[i].t+(BOOKS[i].torn&&!G.f.opac?'（標籤掉了）':' '+BOOKS[i].n)),'都不是']);if(r==mine.length)return;const i=mine[r];if(BOOKS[i].c==cls){G.books[i]=2;sfx('ok');const k=Object.values(G.books).filter(v=>v==2).length;await say(null,`${BOOKS[i].t}滑進書架，發出「喀」的一聲。（${k}／6）`);await xp(8);if(k==6)await say('mo','六本都回家了。回去找組長吧。')}else{sfx('no');G.st.wrong++;hurt(5);await say(null,`${BOOKS[i].t}被彈了出來，不是這一區。\n看排架號的第一個數字，就知道是幾類。`);if(G.hp<=0)await faint()}}
 const pz=async(fn,k,after)=>{const ok=await fn();hud();if(!ok){await(G.hp<=0?faint():say('mo','先喘口氣，再來一次。順序不會變，剛剛的理由記起來就好。'));return}await gainL(k);if(after)await after()};
@@ -501,25 +530,30 @@ G.life={c:a[0],a};G.f.end=1;enter('f2',16,29);G.x=16;await talk(['asst','咦，�
 function rank(){const w=G.st.wrong;return w<=6?['傳說館員','幾乎沒有失誤，歪理看到你會繞路。']:w<=16?['夜間館長','知道規則，也知道規則為什麼存在。']:w<=32?['墨香見習生','錯過、記住，再走一次。這就是讀書。']:['勇敢的讀者','跌倒最多次，也站起來最多次。']}
 async function ending(){let h=0;for(const c of G.name)h=(h*31+c.codePointAt(0))%9000;const L=G.life,no=`${L.c}${L.a[1]+1}${L.a[2]+3}.${1+h%9}${1+(h>>3)%9}\n${1000+h}\n${new Date().getFullYear()}`,r=rank(),m=Math.max(1,Math.round(G.st.t/60));
 const tl=['還沒寫完的百科','與自己對話','相信的練習','世界的說明書','手作的日子','我們一起','走過來的路','往遠方去','想說的話','光的形狀'][L.c];
-const p=panel(`<h2>你的人生索書號</h2><div class="sheet spcard"><div class="spine"><strong>${tl}</strong><span>${no}</span></div><div><p style="font:400 30px/1.15 var(--disp);margin-bottom:4px">${esc(G.name)}</p><p><b>${r[0]}</b><br>${r[1]}</p><div class="nums"><span><b>${G.cards.length}/25</b>館規卡</span><span><b>${G.st.win}</b>擊退歪理</span><span><b>${G.st.best}</b>最高連對</span><span><b>${G.st.wrong}</b>失誤</span><span><b>${m} 分</b>時間</span><span><b>${DIF[G.dif][0]}</b>難度</span></div></div></div><p>${L.c} 字頭是「${CLS[L.c]}」。下次來圖書館，去三樓那一區，找一本真的書，用學生證借走它。想留念的話，請截圖這個畫面。</p><p>墨墨說：「不是因為有規則，圖書館才像圖書館。是因為有人在乎，規則才有力氣。」</p><div class="row"><button class="btn" data-k="0">回圖書館繼續逛</button><button class="btn alt" data-k="1">回標題畫面</button></div>`);
-const b=await click(p,'[data-k]');shut();if(b.dataset.k=='1'){save();playing=false;titleOn()}}
-async function menu(){const ac=[['五道光',nL()==5],['四張殘頁',G.pages.length==4],['館規大全 25 張',G.cards.length==25],['連對 6 次',G.st.best>=6],['擊退 8 隻怪物',G.st.win>=8],['蓋下借閱章',!!G.f.end]];
-const p=panel(`<h2>手帳</h2><p>${esc(quest())}</p><div class="row"><button class="btn" data-k="0">繼續冒險</button>${G.life?'<button class="btn alt" data-k="2">看我的索書號</button>':''}<button class="btn alt" data-k="1">存檔回標題</button></div><h3>殘頁 ${G.pages.length}／4</h3><div class="grid">${PAGES.map((q,i)=>`<div class="card ${G.pages.includes(i)?'':'off'}"><b>${q[0]}</b><span>${G.pages.includes(i)?q[1]:'還沒找到'}</span></div>`).join('')}</div><h3>手上的書</h3><p>${Object.keys(G.books).filter(i=>G.books[i]==1).map(i=>BOOKS[i].t+(BOOKS[i].torn&&!G.f.opac?'（標籤掉了）':' '+BOOKS[i].n)).join('、')||'沒有'}</p><h3>館規卡 ${G.cards.length}／25</h3><div class="grid">${Object.keys(CARD).map(k=>has(k)?`<div class="card"><b>${CARD[k][0]}</b><span>${CARD[k][1]}</span></div>`:'<div class="card off"><b>？</b><span>問問館裡的人，或看看牌子</span></div>').join('')}</div><h3>成就</h3><p>${ac.map(a=>(a[1]?'● ':'○ ')+a[0]).join('　')}</p>`);const b=await click(p,'[data-k]');shut();if(b.dataset.k=='1'){save();playing=false;titleOn()}if(b.dataset.k=='2')await ending()}
+const p=panel(`<h2>你的人生索書號</h2><div class="sheet spcard"><div class="spine"><strong>${tl}</strong><span>${no}</span></div><div><p style="font:400 30px/1.15 var(--disp);margin-bottom:4px">${esc(G.name)}</p><p><b>${r[0]}</b><br>${r[1]}</p><div class="nums"><span><b>${G.cards.length}/25</b>館規卡</span><span><b>${G.st.win}</b>擊退歪理</span><span><b>${G.st.best}</b>最高連對</span><span><b>${G.st.wrong}</b>失誤</span><span><b>${m} 分</b>時間</span><span><b>${DIF[G.dif][0]}</b>難度</span>${G.on?`<span><b>${nS()}/${SITE.length}</b>現場印記</span>`:''}</div></div></div><p>${L.c} 字頭是「${CLS[L.c]}」。下次來圖書館，去三樓那一區，找一本真的書，用學生證借走它。想留念的話，請截圖這個畫面。</p><p>墨墨說：「不是因為有規則，圖書館才像圖書館。是因為有人在乎，規則才有力氣。」</p>${RECORD_URL?`<form class="sheet rec" id="rec"><b>送出完成紀錄</b><p>只會送出班級、座號和答題結果，給圖書館統計用。</p><div class="row"><input id="rcls" inputmode="numeric" maxlength="3" placeholder="班級，例如 101" aria-label="班級"><input id="rseat" inputmode="numeric" maxlength="2" placeholder="座號，例如 05" aria-label="座號"><button class="btn">送出</button></div><p class="msg" id="rmsg" role="status"></p></form>`:''}<div class="row"><button class="btn" data-k="0">回圖書館繼續逛</button><button class="btn alt" data-k="1">回標題畫面</button></div>`);
+if(RECORD_URL)recForm(r[0],m);const b=await click(p,'[data-k]');shut();if(b.dataset.k=='1'){save();playing=false;titleOn()}}
+function recForm(rk,min){const f=$('#rec'),ms=$('#rmsg'),bt=f.querySelector('button');if(G.sent){ms.textContent=`已送出（${G.sent}）。`;bt.disabled=true;return}f.onsubmit=async e=>{e.preventDefault();const c=$('#rcls').value.trim(),n=$('#rseat').value.trim();if(!/^[1-3]\d\d$/.test(c)||!/^\d{1,2}$/.test(n)||!+n){ms.textContent='班級填三個數字，座號填一到兩個數字。';return}bt.disabled=true;ms.textContent='送出中…';const ans={};for(const k in CARD)if(G.rt[k]||G.wr[k])ans[k]=[G.rt[k]||0,G.wr[k]||0];try{const q=await fetch(RECORD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({id:G.id,cls:c,seat:+n,mode:G.on,dif:G.dif,min,wrong:G.st.wrong,best:G.st.best,cards:G.cards.length,stamps:nS(),rank:rk,ans})});const j=await q.json();if(!j.ok)throw 0;G.sent=`${c} 班 ${+n} 號`;save();ms.textContent='收到了，謝謝你！'}catch(x){bt.disabled=false;ms.textContent='沒有送成功。請檢查網路，再按一次送出。'}}}
+async function menu(){const ac=[['五道光',nL()==5],['四張殘頁',G.pages.length==4],['館規大全 25 張',G.cards.length==25],['連對 6 次',G.st.best>=6],['擊退 8 隻怪物',G.st.win>=8],['蓋下借閱章',!!G.f.end],...(G.on?[['走遍圖書館（八個現場印記）',nS()==SITE.length]]:[])];
+const p=panel(`<h2>手帳</h2><p>${esc(quest())}</p><div class="row"><button class="btn" data-k="0">繼續冒險</button>${G.life?'<button class="btn alt" data-k="2">看我的索書號</button>':''}<button class="btn alt" data-k="1">存檔回標題</button></div><h3>殘頁 ${G.pages.length}／4</h3><div class="grid">${PAGES.map((q,i)=>`<div class="card ${G.pages.includes(i)?'':'off'}"><b>${q[0]}</b><span>${G.pages.includes(i)?q[1]:'還沒找到'}</span></div>`).join('')}</div>${G.on?`<h3>現場印記 ${nS()}／${SITE.length}</h3><div class="grid">${SITE.map(z=>`<div class="card ${G.sites[z.id]?'':'off'}"><b>${G.sites[z.id]?z.w:'？'}</b><span>${z.r}</span></div>`).join('')}</div>`:''}<h3>手上的書</h3><p>${Object.keys(G.books).filter(i=>G.books[i]==1).map(i=>BOOKS[i].t+(BOOKS[i].torn&&!G.f.opac?'（標籤掉了）':' '+BOOKS[i].n)).join('、')||'沒有'}</p><h3>館規卡 ${G.cards.length}／25</h3><div class="grid">${Object.keys(CARD).map(k=>has(k)?`<div class="card"><b>${CARD[k][0]}</b><span>${CARD[k][1]}</span></div>`:'<div class="card off"><b>？</b><span>問問館裡的人，或看看牌子</span></div>').join('')}</div><h3>成就</h3><p>${ac.map(a=>(a[1]?'● ':'○ ')+a[0]).join('　')}</p>`);const b=await click(p,'[data-k]');shut();if(b.dataset.k=='1'){save();playing=false;titleOn()}if(b.dataset.k=='2')await ending()}
 
 /* ===== 開始 ===== */
-let av=0,df=1;
+let av=0,df=1;const qs0=new URLSearchParams(location.search);let md=qs0.get('m')=='1'||qs0.get('s')?1:0;
 {let h='';for(let r=0;r<3;r++)for(let i=0;i<6;i++)h+=`<rect x="${192+i*50}" y="${152+r*52}" width="30" height="36" fill="${(i*7+r*3)%5<2?'url(#wn)':'#1c4a50'}"/>`;$('#tw').innerHTML=h}
 $('#avs').innerHTML=LOOK.map((_,i)=>`<button class="pick" data-i="${i}" aria-label="角色 ${i+1}" aria-pressed="${i==0}"><canvas width="16" height="20"></canvas></button>`).join('');document.querySelectorAll('#avs canvas').forEach((c,i)=>face(c,'pl',i,0,0));
 $('#difs').innerHTML=DIF.map((d,i)=>`<button class="pick" data-i="${i}" aria-pressed="${i==1}"><b>${d[0]}</b>　<span class="small">${d[1]}</span></button>`).join('');
-for(const[id,f]of[['#avs',i=>av=i],['#difs',i=>df=i]])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;f(+b.dataset.i);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b))};
+$('#mods').innerHTML=[['哪裡都能玩','所有線索都在遊戲裡'],['現場尋寶','人要在圖書館，掃 QR 碼']].map((d,i)=>`<button class="pick" data-i="${i}" aria-pressed="${i==md}"><b>${d[0]}</b>　<span class="small">${d[1]}</span></button>`).join('');
+for(const[id,f]of[['#mods',i=>md=i],['#avs',i=>av=i],['#difs',i=>df=i]])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;f(+b.dataset.i);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b))};
 function ui(on){for(const s of['#hud','#pad','#abtn'])$(s).hidden=!on}
 function load(){try{const s=JSON.parse(localStorage.getItem(SAVE));return s&&s.name&&s.st?s:null}catch(e){return null}}
 function titleOn(){ui(false);$('#title').hidden=false;$('#cont').hidden=!load()}
-function resume(){if(!G.f.start)intro();else if(G.f.boss&&!G.f.end)run(life);else busy=false}
+const PEND='momo-pend';
+async function late(){let c='';try{c=localStorage.getItem(PEND);localStorage.removeItem(PEND)}catch(e){}if(c)await run(()=>doSite(c))}
+async function resume(){if(!G.f.start)await intro();else if(G.f.boss&&!G.f.end)await run(life);else busy=false;await late()}
 function begin(s){G=Object.assign(fresh(),s);playing=true;$('#title').hidden=true;ui(true);G.hp=G.hp||G.max;const{x,y}=G;enter(G.map,x,y);P.inv=2}
-$('#newg').onclick=()=>{const s=fresh();s.name=$('#pname').value.trim()||'夜讀者';s.av=av;s.dif=df;begin(s);intro()};
+$('#newg').onclick=()=>{const s=fresh();s.name=$('#pname').value.trim()||'夜讀者';s.av=av;s.dif=df;s.on=md;begin(s);resume()};
 $('#cont').onclick=()=>{const s=load();if(!s)return;begin(s);resume()};
 titleOn();
+{const c=codeOf(location.search);if(c&&SITE.some(z=>z.c==c)){try{localStorage.setItem(PEND,c)}catch(e){}history.replaceState(null,'',location.pathname);const s=load();if(s){begin(s);resume()}else{const n=document.createElement('p');n.innerHTML='<b>你找到一個印記了！</b>先取個名字開始遊戲，墨墨會幫你收好。如果你已經玩到一半，請回原本的瀏覽器，用遊戲裡的「掃描」。';$('#tform h1').after(n)}}}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>{if(playing)save();return{g:playing?G:null}});
 const boot=d=>{if(d&&d.g&&d.g.name){begin(d.g);resume()}};hot?.ready?hot.ready(boot):boot(hot?.data);
 addEventListener('pagehide',save);
