@@ -5,11 +5,13 @@ const $ = id => document.getElementById(id);
 const ZONES = [
   ['0', '0 總類'], ['1', '1 哲學'], ['2', '2 宗教'], ['3', '3 科學'], ['4', '4 應用科學'],
   ['5', '5 社會科學'], ['6', '6 中國史地'], ['7', '7 世界史地'],
-  ['80', '80 語言文字'], ['81', '81–84 文學總論、中國文學'], ['855', '855 散文'], ['857', '857 小說'],
-  ['85', '85 其他（850–859）'], ['86', '86 日韓、東方文學'], ['87', '87 西洋文學'], ['88', '88–89 其他文學、新聞'],
+  ['80', '80 語言文字'], ['81', '81–84 文學總論、中國文學'],
+  ['85', '85 散文、小說等（850–859）'], ['86', '86 日韓、東方文學'], ['87', '87 西洋文學'], ['88', '88–89 其他文學、新聞'],
   ['9', '9 藝術'], ['E', '英文書（E）'], ['R', '參考書（R）'], ['A', '視聽資料（DVD、CD）'], ['N', '沒有分類號'], ['X', '2樓新書區（限館閱）'],
 ];
 const ZN = Object.fromEntries(ZONES);
+// 855 散文、857 小說在 115-12-30 併入 85。舊手機、舊備份、雲端舊紀錄裡的代號，讀進來時換成新的
+const newZ = z => z === '855' || z === '857' ? '85' : z;
 function zoneOf(no, call, av) {
   if (av || /^[VU]\d/i.test(no) || /^(VD|CD|VC|RC|AC|CP|DVD)\b/i.test(call)) return 'A';
   if (/^E\b/.test(call)) return 'E';
@@ -19,7 +21,6 @@ function zoneOf(no, call, av) {
   if (!m) return 'N';
   const c = m[1];
   if (c[0] !== '8') return c[0];
-  if (c === '855' || c === '857') return c;
   if ('1234'.includes(c[1])) return '81';
   if ('89'.includes(c[1])) return '88';
   return c.slice(0, 2);
@@ -398,11 +399,11 @@ async function push() {
     for (const [no, s, t, who, z] of j.rows) {
       if (no.startsWith('@L')) { const k = no.slice(2); if (s === 1 && z && !(labels[k]?.t > t)) { if (labels[k]?.c !== z) setBook(k, z); labels[k] = { c: z, t, who }; lab = true; } continue; }
       if (no[0] === '@') { const k = no.slice(1); if (!outbox.has(no) && !(conf[k]?.t > t)) conf[k] = { on: s === 1, who, t }; continue; }
-      const o = scans.get(no) || outbox.get(no);
-      if (o && s !== 0 && o.t !== t && !wins({ no, z, t }, o)) continue;
+      const o = scans.get(no) || outbox.get(no), zz = newZ(z);
+      if (o && s !== 0 && o.t !== t && !wins({ no, z: zz, t }, o)) continue;
       if (o && s === 0 && o.t > t) continue;
       if (s === 0) { if (scans.delete(no)) dels.push(no); }
-      else { const n = { no, s, t, z, who, y: 1 }; scans.set(no, n); writes.push(n); }
+      else { const n = { no, s, t, z: zz, who, y: 1 }; scans.set(no, n); writes.push(n); }
     }
     if (lab) { await saveLabels(); drawZones(); head(); }
     cur = { since: j.since, round: j.round, n: scans.size }; const back = new Set(writes.map(r => r.no));
@@ -470,8 +471,8 @@ async function merge(files) {
     const j = JSON.parse(await f.text()); if (j.app !== 'ntsh-inventory' || !Array.isArray(j.scans)) throw Error(`${f.name} 不是盤點備份檔`);
     const batch = [];
     for (const r of j.scans) {
-      if (!r || typeof r.no !== 'string' || !ZN[r.z] || !(r.t > 0)) continue;
-      const n = { no: r.no, s: r.s === 3 ? 3 : 1, t: +r.t, z: r.z, who: String(r.who || '').slice(0, 20) }, o = scans.get(n.no);
+      if (!r || typeof r.no !== 'string' || !ZN[newZ(r.z)] || !(r.t > 0)) continue;
+      const n = { no: r.no, s: r.s === 3 ? 3 : 1, t: +r.t, z: newZ(r.z), who: String(r.who || '').slice(0, 20) }, o = scans.get(n.no);
       if (!o) add++; else if (wins(n, o) && (n.s !== o.s || n.z !== o.z)) upd++; else continue;
       scans.set(n.no, n); batch.push(n);
     }
@@ -582,7 +583,7 @@ setInterval(() => { if (!document.hidden && akey && books.size) loadFix(); }, 30
   try { $('who').value = localStorage.who || ''; } catch {}
   try {
     idb = await openDb();
-    for (const r of await tx('scans', 'readonly', s => s.getAll())) (r.s === 0 || r.no[0] === '@' ? outbox : scans).set(r.no, r);
+    for (const r of await tx('scans', 'readonly', s => s.getAll())) { if (r.no[0] !== '@') r.z = newZ(r.z); (r.s === 0 || r.no[0] === '@' ? outbox : scans).set(r.no, r); }
     const text = await tx('kv', 'readonly', k => k.get('books'));
     akey = await tx('kv', 'readonly', k => k.get('key'));
     cur = await tx('kv', 'readonly', k => k.get('cur')) || cur;
@@ -595,7 +596,7 @@ setInterval(() => { if (!document.hidden && akey && books.size) loadFix(); }, 30
     fix = await tx('kv', 'readonly', k => k.get('fix')) || {}; labels = await tx('kv', 'readonly', k => k.get('labels')) || {};
     const ts = await tx('kv', 'readonly', k => k.get('titles')); if (ts) { titles = ts.m; tver = ts.v; }
     parseTsv(text); gate(false);
-    try { zone = counts[localStorage.zone] ? localStorage.zone : ''; } catch {}
+    try { const z = newZ(localStorage.zone); zone = counts[z] ? z : ''; } catch {}
     drawZones(); head(); syncOn(); refresh().then(() => syncOn());
   } catch (e) { console.error(e); gate(true); $('ge').textContent = '載入失敗。請檢查網路，並確認不是用無痕視窗，再重新整理。'; }
 })();
