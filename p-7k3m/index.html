@@ -39,6 +39,7 @@ nav button[aria-current=page]{color:var(--blue);box-shadow:inset 0 4px var(--blu
 #res.ok{border-color:var(--ok);background:#e6f5ec}#res.ok .st{color:var(--ok)}
 #res.dup{border-color:#3d6fb4;background:#e4eefb}#res.dup .st{color:#1f4f8f}
 #res.warn{border-color:#e08a00;background:#fff3dc}#res.warn .st{color:var(--warn)}
+#res.ask{border-color:#7a4bb0;background:#f1e9fb}#res.ask .st{color:#5b2f91}
 #res.bad{border-color:var(--bad);background:#fdeae8}#res.bad .st{color:var(--bad)}
 ul.l{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px}
 ul.l li{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}ul.l li:last-child{border:0}
@@ -137,7 +138,11 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;fon
 <nav hidden><button data-p="start">選區</button><button data-p="scan">盤點</button><button data-p="list">結果</button><button data-p="all">總覽</button><button data-p="set">設定</button></nav>
 <div id="msg" role="status" hidden></div>
 <dialog id="dlg"><p id="dt"></p><div class="row"><button id="dn">取消</button><button id="dy" class="main">確定</button></div></dialog>
+<dialog id="ld" aria-labelledby="lh"><form id="lf"><h2 id="lh" style="margin:0 0 6px">請看書背的書標</h2><p style="margin:0"><b id="lt"></b><br><span class="sub" id="ln"></span></p>
+<label class="f">書標上的分類號<input id="lc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" enterkeyhint="done" placeholder="例如 244.9"></label>
+<p class="sub" style="margin:0">輸入書標第一行就可以，整排都輸入更好。</p><p id="le" role="alert" style="color:var(--bad);margin:6px 0"></p>
+<div class="row"><button type="button" id="lx">看不清楚，跳過</button><button class="main">記下</button></div></form></dialog>
 <script src="zxing.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

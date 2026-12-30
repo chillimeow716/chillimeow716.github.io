@@ -43,13 +43,15 @@ let books = new Map();   // 登錄號 → {no, call, title, z, out}
 let counts = {};         // 分區 → {all, out}
 let meta = { name: '' };
 const scans = new Map(); // 登錄號 → {no, s:1正常|3破損, t:時間, z:在哪一區刷到, who}
+let titles = {}, tver = '';   // 正確書名：系統把 ISBN 相同的書併成一筆，書名會錯，用登錄號換回來
+let labels = {};         // 志工看書標輸入的索書號：登錄號 → {c:索書號, t:時間, who}，最優先
 let fix = {};            // 補號清單：登錄號 → 新索書號（全誼已改、內建清單還沒重做的書）
 let zone = '', shelf = 0, last = null, tab = 'miss', shown = 100;
 
 function parseTsv(text) {
   books = new Map();
   for (const line of text.split('\n')) {
-    const [no, call0 = '', title = '', av = '', out = '', loc = ''] = line.split('\t'), call = fix[no] || call0;
+    const [no, call0 = '', title0 = '', av = '', out = '', loc = ''] = line.split('\t'), call = labels[no]?.c || fix[no] || call0, title = titles[no] || title0;
     if (no) books.set(no, { no, call, title, z: loc === 'N' ? 'X' : zoneOf(no, call, av === 'A'), out: out === '1' });
   }
   counts = {};
@@ -79,16 +81,20 @@ async function refresh() {   // 開網頁時檢查有沒有新版清單或連線
 }
 // 補號清單 fix.json：全誼補好索書號後，把「登錄號：新索書號」加進去，所有手機會自動套用，不用重做 data.bin
 async function loadFix() {
-  let f;
-  try { const r = await fetch(`fix.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return; f = (await r.json()).calls; } catch { return; }
-  if (!f || JSON.stringify(f) === JSON.stringify(fix)) return;
+  let f, tv, tn;
+  try {
+    const r = await fetch(`fix.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); f = j.calls; tv = j.titles;
+    if (tv && tv !== tver) { const q = await fetch(`titles.json?v=${tv}`); if (q.ok) tn = await q.json(); }
+  } catch { if (!f) return; }
+  if (tn) { titles = tn; tver = tv; await tx('kv', 'readwrite', k => { k.put({ v: tver, m: titles }, 'titles'); }); }
+  if (!f || (!tn && JSON.stringify(f) === JSON.stringify(fix))) return;
   const text = await tx('kv', 'readonly', k => k.get('books')); if (!text) return;
   const was = new Map([...Object.keys(fix), ...Object.keys(f)].map(no => [no, books.get(no)?.z]));
   fix = f; await tx('kv', 'readwrite', k => { k.put(f, 'fix'); }); parseTsv(text);
   // 分區變了的書，由當初刷的那支手機重送一次，雲端試算表才會跟著改
   for (const [no, z] of was) { const r = scans.get(no); if (r && books.get(no)?.z !== z && r.who === me()) { r.y = 0; save(s => s.put(r)); } }
   drawZones(); head(); if (!$('p-list').hidden) drawList(); if (!$('p-all').hidden) drawAll(); kick();
-  say('索書號已更新', 3000);
+  say('書名和索書號已更新', 3000);
 }
 function gate(locked) { $('gate').hidden = !locked; $('p-main').hidden = document.querySelector('nav').hidden = locked; }
 function drawZones() {
@@ -174,6 +180,10 @@ function scan(raw, typed) {
   if (c.length > 12 || !/^[0-9A-Za-z-]+$/.test(c)) return show('bad', '不是登錄號', c.slice(0, 40), '沒有記錄');
   const no = find(c, typed) || c.toUpperCase(), b = books.get(no), old = scans.get(no);
   const right = b && b.z === zone, back = old && waiting(old) && right;
+  if (b && unsure(b)) {   // 分類號是推估的，或根本沒有：先記下來，再請盤點人看書標輸入
+    if (!old || back) { put({ no, s: old?.s === 3 ? 3 : 1, t: Date.now(), z: zone, who: me() }); shelf++; last = no; } else last = null;
+    head(); show('ask', '請看書標，輸入分類號', b.title, `${no}　這本書的分類號還沒確認`, 'warn'); askLabel(no, true); return;
+  }
   if (old && !back) {
     last = null;
     if (waiting(old)) return show('warn', '已記成待歸位，請放回去', b.title, `${no}　${b.call}　${where(b)}`);
@@ -186,6 +196,45 @@ function scan(raw, typed) {
   else if (b.z !== zone) show('warn', b.z === 'N' ? '沒有分類號，記成待歸位，請抽出來' : '放錯區，記成待歸位，請抽出來', b.title, `${no}　${b.call}　${where(b)}`);
   else show('ok', back ? '已歸位，入帳了' : b.out ? '盤到了（系統顯示借出中，請查一下）' : '盤到了', b.title, `${no}　${b.call}`);
   head();
+}
+// ---- 書標分類號 ----
+const unsure = b => b.z === 'N' || / \(推估\)$/.test(b.call);
+const zoneOfLabel = (no, c) => zoneOf(no, c, false);
+function fullLabel(no, raw) {   // 只輸入分類號時，後面接上系統原有的作者號、冊次
+  const c = String(raw).normalize('NFKC').replace(/[。．]/g, '.').replace(/\s+/g, ' ').trim().toUpperCase().replace(/\b([VC])\.?(?=\d)/g, m => m[0].toLowerCase() + '.');
+  if (!/^((R|E|BOOK) )?\d{3}(\.\d+)?( |$)/.test(c) || zoneOfLabel(no, c) === 'N') return '';
+  const m = c.match(/^(?:(?:R|E|BOOK) )?\d{3}(?:\.\d+)?$/); if (!m) return c.slice(0, 30);
+  const o = books.get(no).call.replace(/ \(推估\)$/, ''), rest = /^v\s/.test(o) ? o.replace(/^v\s+/, '') : o.replace(/^\S+\s*/, '');
+  return `${c} ${rest}`.replace(/\s+/g, ' ').trim().slice(0, 30);
+}
+function setBook(no, call) {   // 只改這一本，各區冊數跟著調整
+  const b = books.get(no); if (!b) return;
+  const z = b.z === 'X' || b.z === 'A' ? b.z : zoneOf(no, call, false);
+  if (z !== b.z) { const a = counts[b.z], n = counts[z] ||= { all: 0, out: 0 }; a.all--; n.all++; if (b.out) { a.out--; n.out++; } }
+  b.call = call; b.z = z;
+}
+const saveLabels = () => tx('kv', 'readwrite', k => { k.put(labels, 'labels'); });
+function putLabel(no, c) {
+  const t = Date.now(), who = me(); labels[no] = { c, t, who }; saveLabels(); setBook(no, c);
+  const r = { no: '@L' + no, s: 1, t, z: c, who }; outbox.set(r.no, r); save(s => s.put(r));
+}
+function askLabel(no, scanning) {
+  const b = books.get(no); if (!b) return;
+  $('lt').textContent = b.title; $('ln').textContent = `登錄號 ${no}`; $('lc').value = ''; $('le').textContent = '';
+  const d = $('ld');
+  $('lf').onsubmit = e => {
+    e.preventDefault(); const c = fullLabel(no, $('lc').value);
+    if (!c) return $('le').textContent = '請輸入書標第一行的號碼，例如 244.9。不是條碼下面的登錄號。';
+    putLabel(no, c); let r = scans.get(no);
+    if (scanning && zone && b.z === zone && (!r || !booked(r))) { r = { no, s: r?.s === 3 ? 3 : 1, t: Date.now(), z: zone, who: me() }; put(r); last = no; }
+    else if (r) { r.y = 0; save(s => s.put(r)); kick(300); } else kick(300);
+    d.close(); drawZones(); head();
+    if (scanning) b.z === zone ? show('ok', '分類號已記下，盤到了', b.title, `${no}　${b.call}`) : show('warn', '書標是別區的，請抽出來', b.title, `${no}　${b.call}　${where(b)}`);
+    else { drawList(); say(`已記下：${b.call}`); }
+  };
+  $('lx').onclick = () => d.close();
+  d.onclose = () => { if (scanning && unsure(b)) show('ask', '已記下這本，書標待確認', b.title, `${no}　書請留在原位。之後可到「結果」的「書標待確認」補輸入`, false); };
+  d.showModal(); $('lc').blur();
 }
 function stats(z) {
   let got = 0, wait = 0;
@@ -234,7 +283,7 @@ function camOff() {
 async function loop(id) {
   const v = $('v'); let cand = '', hits = 0, held = '', gone = 0;
   while (id === run) {
-    if (v.videoWidth) {
+    if (v.videoWidth && !$('ld').open) {
       // 只看黃框附近，避免讀到旁邊的書
       const w = v.videoWidth, h = v.videoHeight, box = v.getBoundingClientRect();
       const k = Math.max(box.width / w, box.height / h) || 1;
@@ -265,7 +314,7 @@ async function loop(id) {
 // ---- 藍牙條碼機（鍵盤模式） ----
 let buf = '', bt = 0;
 addEventListener('keydown', e => {
-  if ($('p-scan').hidden || $('dlg').open || e.target.matches('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('p-scan').hidden || $('dlg').open || $('ld').open || e.target.matches('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const now = performance.now(); if (now - bt > 800) buf = ''; bt = now;
   if (e.key === 'Enter' || e.key === 'Tab') { if (buf.length >= 3) { e.preventDefault(); scan(buf); } buf = ''; }
   else if (e.key.length === 1) { buf += e.key; if (e.key === ' ') e.preventDefault(); }
@@ -280,7 +329,8 @@ const LISTS = {
   done: ['已盤到', () => [...scans.values()].filter(r => books.get(r.no)?.z === zone && booked(r)).sort((a, b) => b.t - a.t).map(view), '最新的排最前面。'],
   miss: ['還沒盤到', () => [...books.values()].filter(b => b.z === zone && !b.out && !scans.has(b.no)).sort(byCall), '照書架順序排列。找到書就按「找到了」。'],
   wait: ['待歸位', () => [...scans.values()].filter(r => books.get(r.no)?.z === zone && waiting(r)).map(view), '這區的書，在別區找到了。放回來之後，在這一區再刷一次才會入帳。'],
-  wrong: ['從這區抽出', () => [...scans.values()].filter(r => r.z === zone && waiting(r)).map(view), '在這一區刷到，但屬於別區的書。請送回該區。'],
+  wrong: ['從這區抽出', () => [...scans.values()].filter(r => r.z === zone && waiting(r) && !unsure(books.get(r.no))).map(view), '在這一區刷到，但屬於別區的書。請送回該區。'],
+  label: ['書標待確認', () => [...scans.values()].filter(r => { const b = books.get(r.no); return b && unsure(b) && (b.z === zone || r.z === zone); }).map(view), '這些書的分類號是推估的。看書標按「輸入」。書請留在原位，不用搬。'],
   dmg: ['破損待修', () => [...scans.values()].filter(r => r.s === 3).map(view).filter(x => (x.z || x.at) === zone || x.at === zone), ''],
   none: ['清單裡沒有', () => [...scans.values()].filter(r => !books.has(r.no) && r.z === zone).map(view), '可能是新書，或系統漏掉的書。請用登錄號到系統查。'],
 };
@@ -301,6 +351,7 @@ function drawList() {
     d.textContent = x.title; sm.textContent = `${x.no}　${x.call}` + (tab === 'wrong' || tab === 'wait' ? `　在「${ZN[x.at]}」找到，應該在「${ZN[x.z]}」` : ''); d.append(sm); li.append(d);
     if (tab === 'done') { const w = document.createElement('small'); w.textContent = `${x.who || '沒填名字'}　${when(x.t)}${x.s === 3 ? '　破損待修' : ''}`; d.append(w); }
     if (tab === 'miss') { const b = document.createElement('button'); b.textContent = '找到了'; b.onclick = () => { mark(x.no); drawList(); say(`已記為盤到：${x.title}`); }; li.append(b); }
+    if (tab === 'label') { const b = document.createElement('button'); b.textContent = '輸入'; b.onclick = () => askLabel(x.no, false); li.append(b); }
     return li;
   }));
   $('more').hidden = rows.length <= shown;
@@ -343,7 +394,9 @@ async function push() {
       await tx('kv', 'readwrite', k => { k.put([...scans.values()], 'lastRound'); });
       scans.clear(); outbox.clear(); conf = {}; shelf = 0; last = null; await tx('scans', 'readwrite', s => s.clear()); say('館員開始了新的一輪，已重新計算。', 6000);
     } else for (const [r, t] of sent) if (r.t === t) { if (outbox.get(r.no) === r) { outbox.delete(r.no); dels.push(r.no); } else if (scans.get(r.no) === r) { r.y = 1; writes.push(r); } }
+    let lab = false;
     for (const [no, s, t, who, z] of j.rows) {
+      if (no.startsWith('@L')) { const k = no.slice(2); if (s === 1 && z && !(labels[k]?.t > t)) { if (labels[k]?.c !== z) setBook(k, z); labels[k] = { c: z, t, who }; lab = true; } continue; }
       if (no[0] === '@') { const k = no.slice(1); if (!outbox.has(no) && !(conf[k]?.t > t)) conf[k] = { on: s === 1, who, t }; continue; }
       const o = scans.get(no) || outbox.get(no);
       if (o && s !== 0 && o.t !== t && !wins({ no, z, t }, o)) continue;
@@ -351,6 +404,7 @@ async function push() {
       if (s === 0) { if (scans.delete(no)) dels.push(no); }
       else { const n = { no, s, t, z, who, y: 1 }; scans.set(no, n); writes.push(n); }
     }
+    if (lab) { await saveLabels(); drawZones(); head(); }
     cur = { since: j.since, round: j.round, n: scans.size }; const back = new Set(writes.map(r => r.no));
     await tx('scans', 'readwrite', s => { dels.forEach(n => back.has(n) || s.delete(n)); writes.forEach(r => scans.get(r.no) === r && s.put(r)); });
     await tx('kv', 'readwrite', k => { k.put(cur, 'cur'); k.put(conf, 'conf'); });
@@ -538,7 +592,8 @@ setInterval(() => { if (!document.hidden && akey && books.size) loadFix(); }, 30
     if (!text || !akey) return gate(true);
     cfg = await tx('kv', 'readonly', k => k.get('cfg')) || null;
     meta = await tx('kv', 'readonly', k => k.get('meta')) || meta;
-    fix = await tx('kv', 'readonly', k => k.get('fix')) || {};
+    fix = await tx('kv', 'readonly', k => k.get('fix')) || {}; labels = await tx('kv', 'readonly', k => k.get('labels')) || {};
+    const ts = await tx('kv', 'readonly', k => k.get('titles')); if (ts) { titles = ts.m; tver = ts.v; }
     parseTsv(text); gate(false);
     try { zone = counts[localStorage.zone] ? localStorage.zone : ''; } catch {}
     drawZones(); head(); syncOn(); refresh().then(() => syncOn());
