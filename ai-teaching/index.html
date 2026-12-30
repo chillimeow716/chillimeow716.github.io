@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新北高中 AI 融入教學（電影版）</title>
+<meta name="claude:search" content="電影感的簡報網頁，上下黑邊、底部字幕旁白，按方向鍵或點擊一幕一幕播放。內容是學校教師 AI 學習現況的數據動畫，以及高一英文課三個 AI 融入案例：AI 口說、3D 閱讀遊戲、SEL 互動劇場，搭配教室照片、遊戲畫面、示範影片、長條圖、光點圖、聲波與雨雪動畫。類似電影式簡報、互動故事、cinematic deck。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{--u:min(1vh,1.45vw);color-scheme:dark;--bg:#07090c;--ink:#f3efe6;--soft:#b9c2c9;--dim:#5f6b74;--jade:#5cc8b0;--fire:#ff6a3d;--serif:'Noto Serif TC',Georgia,serif;--sans:'Noto Sans TC','PingFang TC','Microsoft JhengHei',Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow:hidden;cursor:pointer;user-select:none}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top,#bot{position:fixed;left:0;right:0;background:#000;z-index:5;display:flex;align-items:center;padding:0 max(4vw,16px)}
+#top{top:0;height:9vh;justify-content:space-between;font-size:clamp(13px,calc(1.7*var(--u)),20px);letter-spacing:.08em;color:var(--soft)}
+#bot{bottom:0;height:16vh;justify-content:center;align-items:flex-start;padding-top:1.6vh}
+#sub{margin:0;max-width:min(1100px,74vw);text-align:center;font-size:clamp(16px,calc(2.8*var(--u)),32px);line-height:1.5;color:var(--ink);transition:opacity .5s}
+#prog{position:absolute;right:max(4vw,16px);bottom:3.6vh;display:flex;align-items:center;gap:12px;font-size:clamp(13px,calc(1.5*var(--u)),18px);color:var(--dim)}
+#prog i{display:block;width:min(140px,14vw);height:2px;background:#22282e;position:relative}
+#prog b{position:absolute;left:0;top:0;height:2px;background:var(--jade);transition:width .6s}
+#hint{position:absolute;left:max(4vw,16px);bottom:3.6vh;margin:0;font-size:clamp(13px,calc(1.5*var(--u)),18px);color:var(--dim)}
+#fs{background:none;border:1px solid #2b3238;color:var(--soft);font:inherit;padding:6px 12px;border-radius:4px;cursor:pointer;min-height:36px}
+#view{position:fixed;left:0;right:0;top:9vh;bottom:16vh;overflow:hidden;background:#0b0f13}
+.scene{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;pointer-events:none}
+.scene.on{opacity:1;pointer-events:auto}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.02)}
+.on .bg{animation:kb 24s ease-out forwards}
+@keyframes kb{to{transform:scale(1.14) translate(-1.5%,-1%)}}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,9,12,.92) 0%,rgba(7,9,12,.6) 45%,rgba(7,9,12,.15) 100%)}
+.shade.full{background:rgba(7,9,12,.55)}
+.shade.low{background:linear-gradient(180deg,rgba(7,9,12,.1) 30%,rgba(7,9,12,.85) 100%)}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 max(7vw,20px)}
+.mid.c{align-items:center;text-align:center}
+h1,h2{font-family:var(--serif);font-weight:900;margin:0;line-height:1.1;color:var(--ink)}
+h1{font-size:clamp(36px,calc(8.5*var(--u)),104px)}
+h2{font-size:clamp(26px,calc(5.4*var(--u)),64px)}
+.kick{font-size:clamp(14px,calc(2*var(--u)),24px);color:var(--jade);letter-spacing:.1em;margin:0 0 2vh}
+.lead{font-size:clamp(18px,calc(3.4*var(--u)),40px);color:var(--ink);margin:2.4vh 0 0;font-weight:500}
+.cred{font-size:clamp(14px,calc(2*var(--u)),22px);color:var(--soft);margin:4vh 0 0}
+.who{font-size:clamp(17px,calc(3*var(--u)),34px);font-weight:700;color:var(--ink);margin:4.5vh 0 0}
+.rise{opacity:0;transform:translateY(16px);transition:opacity 1s ease,transform 1s ease}
+.on .rise{opacity:1;transform:none}
+.on .d1{transition-delay:.4s}.on .d2{transition-delay:.9s}.on .d3{transition-delay:1.4s}
+/* beat reveals: data-b="n" shows from beat n; data-only="n" shows only at beat n */
+[data-b],[data-only]{opacity:0;transform:translateY(14px);transition:opacity .9s ease,transform .9s ease}
+[data-b].show,[data-only].show{opacity:1;transform:none}
+.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.shot{display:block;width:100%;height:100%;object-fit:contain;background:#05070a;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.cap{font-size:clamp(13px,calc(1.9*var(--u)),22px);color:var(--soft);margin-top:1.2vh;line-height:1.4}
+.cap b{display:block;font-family:var(--serif);color:var(--ink);font-size:clamp(16px,calc(2.6*var(--u)),30px);margin-bottom:.4vh}
+</style>
+<div id="top"><span id="place"></span><span id="chap"></span></div>
+<main id="view">
+
+<section class="scene" id="start" data-place="新北高中" data-chap="">
+<img class="bg" src="img/p5968.jpg" alt="教室裡學生使用 Chromebook，前方投影遊戲畫面">
+<div class="shade"></div>
+<div class="mid">
+<p class="kick rise">高中優質化．AI 融入教學分享</p>
+<h1 class="rise d1">新北高中<br>AI 融入教學</h1>
+<p class="lead rise d2">從全校研習先備，到英文科課堂實踐</p>
+<p class="who rise d3">報告人：蔡雅安主任</p>
+<p class="cred rise d3" style="margin-top:1.4vh">英文科教學實例．設計與授課：陳思樺老師</p>
+</div>
+</section>
+
+<style>
+.card{background:radial-gradient(ellipse at 50% 60%,#132029 0%,#07090c 70%)}
+.card .no{font-family:var(--serif);font-size:clamp(18px,calc(3*var(--u)),36px);color:var(--jade);letter-spacing:.4em;margin:0 0 2vh}
+.card .line{width:0;height:2px;background:var(--jade);margin:3vh auto 0;transition:width 1.6s ease .6s}
+.card.on .line{width:min(260px,30vw)}
+.card .lead{color:var(--soft)}
+.mote{position:absolute;width:3px;height:3px;border-radius:50%;background:#cfe9e2;opacity:0;animation:mote 7s ease-in-out infinite}
+@keyframes mote{0%,100%{opacity:0;transform:translateY(0)}50%{opacity:.7;transform:translateY(-30px)}}
+</style>
+<section class="scene card" id="prologue" data-place="新北高中．全校教師" data-chap="序章　教師 AI 學習現況">
+<div class="motes"></div>
+<div class="mid c">
+<p class="no rise">序　章</p>
+<h1 class="rise d1">教師 AI 學習現況</h1>
+<p class="lead rise d2">研習先備檢核．115 年 AI 研習參與</p>
+<div class="line"></div>
+</div>
+</section>
+
+<style>
+.data{background:linear-gradient(180deg,#0d151b,#07090c)}
+.bars{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2.2vh,28px);padding:0 max(7vw,20px)}
+.row{display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr) 7em;align-items:center;gap:2vw;opacity:.25;transform:none}
+.row.show{opacity:1}
+.row .t{font-size:clamp(14px,calc(2.3*var(--u)),28px);font-weight:700;line-height:1.3}
+.row .t small{display:block;font-size:.72em;font-weight:400;color:var(--soft)}
+.track{height:clamp(14px,2.8vh,34px);background:#1a2229;border-radius:3px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--jade);transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+.fill.hot{background:var(--fire)}
+.row .v{font-family:var(--serif);font-weight:900;font-size:clamp(20px,calc(4*var(--u)),48px);text-align:right}
+.note{font-size:clamp(13px,calc(1.7*var(--u)),20px);color:var(--dim);margin:1vh 0 0}
+</style>
+<section class="scene data" id="prep" data-place="數位學習精進研習．正式編制內教師 104 人" data-chap="序章　教師 AI 學習現況">
+<div class="bars">
+<div class="row" data-b="1"><p class="t">A1 數位學習工作坊（一）<small>平臺與自主學習基礎</small></p><div class="track"><div class="fill" data-w="100"></div></div><p class="v" data-c="100" data-u="%">0%</p></div>
+<div class="row" data-b="1"><p class="t">A2 數位學習工作坊（二）<small>平臺應用與教學模式</small></p><div class="track"><div class="fill" data-w="100"></div></div><p class="v" data-c="100" data-u="%">0%</p></div>
+<div class="row" data-b="1"><p class="t">A3 數位素養<small>數位素養與資安</small></p><div class="track"><div class="fill" data-w="100"></div></div><p class="v" data-c="100" data-u="%">0%</p></div>
+<div class="row" data-b="2"><p class="t">B3 數位教學指引培力<small>已完成 80 人</small></p><div class="track"><div class="fill" data-w="77"></div></div><p class="v" data-c="77" data-u="%">0%</p></div>
+<div class="row" data-b="3"><p class="t">B5-1 生成式 AI 與教育應用<small>已完成 37 人，尚有 67 人</small></p><div class="track"><div class="fill hot" data-w="36"></div></div><p class="v" data-c="36" data-u="%">0%</p></div>
+<p class="note">資料：數位學習精進方案研習完成名單，登錄至 2026/10/15</p>
+</div>
+</section>
+
+<style>
+.year{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:5vw;position:absolute;inset:0;padding:0 max(7vw,20px)}
+.stat{margin:0 0 3vh}
+.stat b{display:block;font-family:var(--serif);font-weight:900;font-size:clamp(34px,calc(8*var(--u)),96px);line-height:1;color:var(--ink)}
+.stat b.hot{color:var(--fire)}
+.stat span{font-size:clamp(14px,calc(2.2*var(--u)),26px);color:var(--soft)}
+.dots{display:grid;grid-template-columns:repeat(19,1fr);gap:clamp(4px,1vh,12px)}
+.dots.wide{grid-template-columns:repeat(24,1fr);gap:clamp(3px,.8vh,10px)}
+.dot{aspect-ratio:1;border-radius:50%;background:#1d252c;transition:background .8s,box-shadow .8s,transform .8s,opacity .8s}
+.dot.lit{background:var(--jade);box-shadow:0 0 12px rgba(92,200,176,.55)}
+.dot.mid2{background:#3f9c89}
+.dot.mid3{background:#2a6e61}
+.dot.hot{background:var(--fire);box-shadow:0 0 14px rgba(255,106,61,.7);transform:scale(1.15)}
+.dot.fade{opacity:.25}
+.legend{font-size:clamp(13px,calc(1.7*var(--u)),20px);color:var(--dim);margin-top:2vh}
+@media (max-width:700px),(orientation:portrait){.year{grid-template-columns:1fr;gap:3vh;align-content:center}}
+</style>
+<section class="scene data" id="year115" data-place="115 年教師研習紀錄．114 位教師" data-chap="序章　教師 AI 學習現況">
+<div class="year">
+<div>
+<p class="stat"><b data-c="54" data-at="1">0</b><span>位老師參加 AI 相關研習</span></p>
+<p class="stat"><b data-c="246" data-at="2">0</b><span>小時，共 <em data-c="109" data-at="2">0</em> 人次</span></p>
+<p class="stat"><b class="hot" data-c="21" data-at="3">0</b><span>位老師額外自主加修</span></p>
+</div>
+<div>
+<div class="dots" id="dots115"></div>
+<p class="legend">每一點是一位老師．綠色：參加 AI 研習．橘色：額外自主加修</p>
+</div>
+</div>
+</section>
+
+<section class="scene" id="bridge" data-place="新北高中．教室" data-chap="序章　教師 AI 學習現況">
+<img class="bg" src="img/p5937.jpg" alt="全班學生分組使用 Chromebook 上課">
+<div class="shade full"></div>
+<div class="mid c">
+<p class="kick rise">先備到位之後</p>
+<h1 class="rise d1">讓 AI 走進課堂</h1>
+</div>
+</section>
+
+<section class="scene card" id="ch1" data-place="高一英文．第一課〈學習困難〉" data-chap="第一章　敢開口">
+<div class="motes"></div>
+<div class="mid c">
+<p class="no rise">第 一 章</p>
+<h1 class="rise d1">敢開口</h1>
+<p class="lead rise d2">高一英文．第一課〈學習困難〉．AI 口說</p>
+<div class="line"></div>
+</div>
+</section>
+
+<style>
+.wave{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.2s}
+.dimwave .wave{opacity:.28}
+.mute .bg{filter:grayscale(1) brightness(.55)}
+.quote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 max(8vw,20px)}
+.quote p{font-family:var(--serif);font-weight:900;font-size:clamp(26px,calc(6.4*var(--u)),76px);line-height:1.35}
+.quote small{display:block;font-family:var(--sans);font-weight:400;font-size:.36em;color:var(--soft);margin-top:2vh}
+</style>
+<section class="scene mute" id="silence" data-place="教室．點名念單字的時候" data-chap="第一章　敢開口">
+<img class="bg" src="img/p5959.jpg" alt="戴口罩的學生獨自看著 Chromebook">
+<div class="shade full"></div>
+<canvas class="wave" data-amp="0.03"></canvas>
+</section>
+
+<section class="scene" id="talk" data-place="教室．和 AI 對話" data-chap="第一章　敢開口" style="background:#081015">
+<canvas class="wave" data-amp="0.15"></canvas>
+<div class="quote"><p data-only="2">「那天，我聽到很多人<br>講英文的聲音。」<small>— 授課老師分享</small></p></div>
+</section>
+
+<style>
+.lower{position:absolute;left:max(6vw,20px);right:max(6vw,20px);bottom:5vh;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw}
+.tag{background:rgba(7,9,12,.8);border-top:3px solid var(--jade);padding:2vh 1.6vw}
+.tag p{font-size:clamp(13px,calc(1.8*var(--u)),22px);color:var(--soft)}
+.tag b{display:block;font-family:var(--serif);font-size:clamp(17px,calc(3.2*var(--u)),38px);color:var(--ink);line-height:1.25;margin-top:.6vh}
+.tag.hot{border-color:var(--fire)}
+@media (max-width:700px),(orientation:portrait){.lower{grid-template-columns:1fr;gap:8px}}
+</style>
+<section class="scene" id="notes" data-place="教室．AI 口說之後" data-chap="第一章　敢開口">
+<img class="bg" src="img/p5952.jpg" alt="學生帶著笑容使用 Chromebook">
+<div class="shade low"></div>
+<div class="lower">
+<div class="tag" data-b="0"><p>做法</p><b>和 AI 用英文對話</b></div>
+<div class="tag" data-b="1"><p>改變</p><b>不怕說錯，更願意開口</b></div>
+<div class="tag" data-b="2"><p>適應</p><b>先熟悉、學會登入 Chromebook</b></div>
+</div>
+</section>
+
+<section class="scene" id="end1" data-place="第一章　完" data-chap="第一章　敢開口">
+<img class="bg" src="img/p5946.jpg" alt="學生開心地向鏡頭揮手">
+<div class="shade full"></div>
+<div class="mid c">
+<h2 class="rise">敢開口，是第一步。</h2>
+<p class="lead rise d2" style="color:var(--jade)">下一章　飛向太空</p>
+</div>
+</section>
+
+<!-- ============ 第二章 ============ -->
+<style>
+.space{background:radial-gradient(ellipse at 70% 30%,#14233a 0%,#070a12 65%)}
+.split{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4vw;align-items:center;padding:3vh max(6vw,20px)}
+.split .frame{height:min(56vh,100%);aspect-ratio:16/10;max-width:100%;justify-self:end}
+.chips{display:flex;flex-wrap:wrap;gap:1.4vh 1.2vw;margin-top:3vh}
+.chip{border:1px solid #2c3a44;border-radius:999px;padding:.8vh 1.4vw;font-size:clamp(13px,calc(2*var(--u)),24px);color:var(--ink);background:rgba(7,9,12,.5)}
+.chip b{color:var(--jade);font-family:var(--serif);margin-right:.4em}
+@media (max-width:700px),(orientation:portrait){.split{grid-template-columns:1fr;align-content:center}.split .frame{justify-self:center;height:auto;width:100%}}
+</style>
+<section class="scene card space" id="ch2" data-place="高一英文．第六課 Reaching for Space" data-chap="第二章　飛向太空">
+<canvas class="fx" data-fx="stars"></canvas>
+<div class="mid c">
+<p class="no rise">第 二 章</p>
+<h1 class="rise d1">飛向太空</h1>
+<p class="lead rise d2">第六課 Reaching for Space．3D 閱讀遊戲</p>
+<div class="line"></div>
+</div>
+</section>
+
+<section class="scene" id="video1" data-place="影片示範" data-chap="第二章　飛向太空">
+<div class="vwrap"><video class="demo" src="vid/space_edit.mp4" poster="img/poster_space.jpg" controls playsinline preload="metadata" aria-label="Reaching for Space 遊戲導覽精華版：遊戲簡介、角色視角、閱讀任務、NASA 的一天與結語"></video></div>
+<p class="vlabel">Reaching for Space 遊戲導覽．精華版約 70 秒</p>
+</section>
+
+<section class="scene space" id="space-intro" data-place="第六課．Reaching for Space" data-chap="第二章　飛向太空">
+<canvas class="fx" data-fx="stars"></canvas>
+<div class="split">
+<div>
+<p class="kick rise">Katherine Johnson．NASA 數學家</p>
+<h2 class="rise d1">把一整課課文，<br>變成一場 3D 冒險</h2>
+<div class="chips">
+<span class="chip" data-b="1"><b>7</b>章網頁遊戲</span>
+<span class="chip" data-b="1"><b>ChatGPT</b>生成</span>
+<span class="chip" data-b="2"><b>2</b>節課</span>
+<span class="chip" data-b="2"><b>2</b>人一台 Chromebook</span>
+</div>
+</div>
+<div class="frame rise d2"><img class="shot" src="img/c_space_42.jpg" alt="Reaching for Space 遊戲首頁畫面"></div>
+</div>
+</section>
+
+<style>
+.flow{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5vh;padding:0 max(6vw,20px)}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1vw;align-items:stretch}
+.st{background:#111a21;border:1px solid #22303a;border-radius:10px;padding:2.4vh 1vw;text-align:center;opacity:.25;transform:none;transition:opacity .8s,background .8s,border-color .8s}
+.st.show{opacity:1;background:#12322c;border-color:var(--jade)}
+.st i{display:block;font-style:normal;font-family:var(--serif);color:var(--jade);font-size:clamp(14px,calc(2.4*var(--u)),28px)}
+.st b{display:block;font-size:clamp(14px,calc(2.6*var(--u)),30px);margin-top:.6vh}
+.wsq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw}
+.wsq div{border-left:3px solid var(--jade);padding-left:1.2vw}
+.wsq p{font-size:clamp(13px,calc(1.9*var(--u)),22px);color:var(--soft)}
+.wsq b{display:block;font-family:var(--serif);font-size:clamp(16px,calc(2.8*var(--u)),32px);color:var(--ink)}
+@media (max-width:700px),(orientation:portrait){.steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wsq{grid-template-columns:1fr;gap:10px}}
+</style>
+<section class="scene data" id="flow" data-place="第六課．課程設計" data-chap="第二章　飛向太空">
+<div class="flow">
+<div class="steps">
+<div class="st" data-b="1"><i>1</i><b>看任務</b></div>
+<div class="st" data-b="1"><i>2</i><b>讀課文</b></div>
+<div class="st" data-b="1"><i>3</i><b>找線索</b></div>
+<div class="st" data-b="1"><i>4</i><b>向同伴說明</b></div>
+<div class="st" data-b="1"><i>5</i><b>作答</b></div>
+<div class="st" data-b="2"><i>6</i><b>記到 WSQ</b></div>
+</div>
+<div class="wsq" data-b="2">
+<div><p>Watch｜觀察與感受</p><b>記下看見的事實</b></div>
+<div><p>Summary｜統整</p><b>連結障礙與態度</b></div>
+<div><p>Question｜提問</p><b>留下自己的問題</b></div>
+</div>
+</div>
+</section>
+
+<style>
+.trio{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;align-content:center;padding:0 max(5vw,16px)}
+.trio .shot{height:auto;aspect-ratio:1.59}
+@media (max-width:700px),(orientation:portrait){.trio{grid-template-columns:1fr;overflow:auto;align-content:start;padding-top:2vh}}
+</style>
+
+<style>
+.duo{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4vw;align-content:center;padding:0 max(5vw,16px)}
+.duo .shot{height:auto;aspect-ratio:1.59}
+.duo{transition:opacity .9s}
+.qmode .duo{opacity:.15}
+.say{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--serif);font-weight:900;font-size:clamp(24px,calc(5.8*var(--u)),68px);line-height:1.4;color:var(--ink);text-shadow:0 2px 20px #000;padding:0 8vw}
+@media (max-width:700px),(orientation:portrait){.duo{grid-template-columns:1fr}}
+</style>
+<section class="scene data" id="unfair" data-place="第六課．情境體驗．隔離制度下的一天" data-chap="第二章　飛向太空" style="background:#0a1016">
+<canvas class="fx" data-fx="rain"></canvas>
+<div class="duo">
+<div data-b="1"><img class="shot" src="img/c_space_122.jpg" alt="遊戲中 NASA 停車場的奔跑關卡"><p class="cap"><b>雨中限時跑 800 公尺</b>到另一棟找能用的廁所</p></div>
+<div data-b="2"><img class="shot" src="img/c_space_132.jpg" alt="遊戲中西棟有色人種廁所的畫面"><p class="cap"><b>抵達西棟「有色人種廁所」</b>途中還有盤查、分開的咖啡壺</p></div>
+</div>
+<p class="say" data-only="3">「親身體驗她被對待的感覺，讓我更有同理心。」</p>
+</section>
+
+<style>
+.gal{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.4vw;padding:3vh max(5vw,16px)}
+.gal video{width:100%;height:100%;object-fit:cover;border-radius:8px;background:#000}
+.gal .g4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.4vw}
+.gal .g4 img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+@media (max-width:700px),(orientation:portrait){.gal{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+</style>
+<section class="scene" id="class" data-place="第六課．課堂實況" data-chap="第二章　飛向太空" style="background:#0b0f13">
+<div class="gal">
+<video class="loop" src="vid/class_clip.mp4" poster="img/poster_class.jpg" muted loop playsinline preload="metadata" aria-label="課堂短片：學生圍著 Chromebook 討論遊戲題目"></video>
+<div class="g4">
+<img data-b="0" src="img/p5938.jpg" alt="兩位學生一起看 Chromebook 上的遊戲">
+<img data-b="0" src="img/p5960.jpg" alt="學生用 Chromebook 操作遊戲">
+<img data-b="1" src="img/p5962.jpg" alt="學生一邊玩遊戲一邊寫學習單">
+<img data-b="1" src="img/p5966.jpg" alt="兩位學生合作操作遊戲">
+</div>
+</div>
+</section>
+
+<style>
+.spread{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:3vw;align-items:center;padding:0 max(6vw,20px)}
+.spread .ph{display:grid;grid-template-columns:1fr 1fr;gap:1.2vw}
+.spread .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.big{font-family:var(--serif);font-weight:900;font-size:clamp(40px,calc(11*var(--u)),132px);line-height:1;color:var(--ink)}
+.big em{font-style:normal;color:var(--jade)}
+@media (max-width:700px),(orientation:portrait){.spread{grid-template-columns:1fr}}
+</style>
+<section class="scene data" id="spread" data-place="第六課．共備共用" data-chap="第二章　飛向太空">
+<div class="spread">
+<div class="ph">
+<img data-b="0" src="img/p5936.jpg" alt="全班學生分組使用 Chromebook">
+<img data-b="0" src="img/p5972.jpg" alt="另一班學生兩兩一組操作遊戲">
+</div>
+<div>
+<p class="big rise">2 → <em>5</em> 班</p>
+<p class="lead rise d1">同科老師帶進自己的 3 個班</p>
+<p class="cred" data-b="1">每班回報卡關處，課後馬上修正．Google Sites 發布，點開就能玩</p>
+</div>
+</div>
+</section>
+
+<style>
+.vwrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:6.5vh 4vw 2vh;background:#000}
+.vwrap video{max-width:100%;max-height:100%;aspect-ratio:16/9;background:#000;border-radius:6px}
+.vlabel{position:absolute;left:0;right:0;top:1.6vh;text-align:center;font-size:clamp(14px,calc(2.2*var(--u)),26px);color:var(--soft)}
+</style>
+
+<section class="scene data" id="survey" data-place="第六課課後問卷．高一 5 個班 142 人" data-chap="第二章　飛向太空">
+<div class="bars">
+<div class="row" data-b="1"><p class="t">故事理解<small>明白主角遇到的歧視與她如何贏得信任</small></p><div class="track"><div class="fill" data-w="85"></div></div><p class="v" data-c="85" data-u="%">0%</p></div>
+<div class="row" data-b="1"><p class="t">未來期待<small>希望以後還有這種課</small></p><div class="track"><div class="fill" data-w="82"></div></div><p class="v" data-c="82" data-u="%">0%</p></div>
+<div class="row" data-b="1"><p class="t">同理心<small>更能體會主角的委屈與不放棄</small></p><div class="track"><div class="fill" data-w="75"></div></div><p class="v" data-c="75" data-u="%">0%</p></div>
+<div class="row" data-b="1"><p class="t">英文閱讀<small>更有耐心讀完、記住單字</small></p><div class="track"><div class="fill" data-w="74"></div></div><p class="v" data-c="74" data-u="%">0%</p></div>
+<div class="row" data-b="2"><p class="t">操作順暢度<small>用 Chromebook 操作 3D 視角很順手</small></p><div class="track"><div class="fill hot" data-w="62"></div></div><p class="v" data-c="62" data-u="%">0%</p></div>
+<p class="note">百分比＝5 點量表填 4 或 5 分的比例</p>
+</div>
+</section>
+
+<section class="scene data" id="answer" data-place="第六課課後問卷．你通常怎麼過關？" data-chap="第二章　飛向太空">
+<div class="year">
+<div>
+<h2 style="margin-bottom:3vh">你通常<br>怎麼過關？</h2>
+<p class="stat" data-b="2"><b data-c="91" data-u="%">0%</b><span>學生靠讀英文過關（129 / 142 人）</span></p>
+<p class="legend" data-b="1" style="line-height:1.8">亮綠：自己讀懂英文線索 56 人<br>中綠：看關鍵字＋畫面推測 40 人<br>深綠：靠中文輔助，仍有讀英文 33 人<br>暗點：問組員或其他 13 人</p>
+</div>
+<div><div class="dots wide" id="dotsAns"></div></div>
+</div>
+</section>
+
+<style>
+.voices{position:absolute;inset:0}
+.voices .q{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 max(9vw,20px)}
+.voices .q p{font-family:var(--serif);font-weight:900;font-size:clamp(22px,calc(5*var(--u)),58px);line-height:1.45;text-shadow:0 2px 20px #000}
+.voices .q p.big{font-size:clamp(48px,calc(14*var(--u)),160px);line-height:1}
+.voices .q span{font-size:clamp(13px,calc(2*var(--u)),24px);color:var(--jade);margin-top:2vh}
+</style>
+<section class="scene" id="voices" data-place="第六課．學生的話" data-chap="第二章　飛向太空">
+<img class="bg" src="img/p5969.jpg" alt="學生在課堂上對鏡頭比出勝利手勢">
+<div class="shade full" style="background:rgba(7,9,12,.72)"></div>
+<div class="voices">
+<div class="q" data-only="0"><p class="big">82%</p><span>的學生用「新奇有趣」形容這堂課</span></div>
+<div class="q" data-only="1"><p>「看課文的時候，它不但會幫我讀課文，遇到不會的單字還可以直接知道中文，不用自己一直翻譯。」</p><span>閱讀支援</span></div>
+<div class="q" data-only="2"><p>「可以跟同學一起邊闖關邊學習英文，有人要一起合作比較容易完成。」</p><span>同儕合作</span></div>
+<div class="q" data-only="3"><p>「我覺得寓教於樂這件事很好，我是有吸收的，也更清楚的知道課文在說什麼。」</p><span>學習成效</span></div>
+</div>
+</section>
+
+<!-- ============ 第三章 ============ -->
+<style>
+.night{background:radial-gradient(ellipse at 50% 20%,#1b2630 0%,#080b10 70%)}
+</style>
+<section class="scene card night" id="ch3" data-place="高一英文．第七課 A Christmas Carol" data-chap="第三章　耶誕夜的選擇">
+<canvas class="fx" data-fx="snow"></canvas>
+<div class="mid c">
+<p class="no rise">第 三 章</p>
+<h1 class="rise d1">耶誕夜的選擇</h1>
+<p class="lead rise d2">第七課 A Christmas Carol．SEL 互動劇場</p>
+<div class="line"></div>
+</div>
+</section>
+
+<section class="scene" id="video2" data-place="影片示範" data-chap="第三章　耶誕夜的選擇">
+<div class="vwrap"><video class="demo" src="vid/carol_edit.mp4" poster="img/poster_carol.jpg" controls playsinline preload="metadata" aria-label="小氣財神 SEL 互動劇場精華版：遊戲簡介、互動與閱讀、SEL 情境練習與完成證書"></video></div>
+<p class="vlabel">小氣財神 × SEL 互動劇場．精華版約 50 秒</p>
+</section>
+
+<section class="scene night" id="carol-intro" data-place="第七課．小氣財神 × SEL" data-chap="第三章　耶誕夜的選擇">
+<canvas class="fx" data-fx="snow"></canvas>
+<div class="split">
+<div>
+<p class="kick rise">以 Scrooge 的視角走完五幕</p>
+<h2 class="rise d1">在故事裡，<br>練習社會情緒能力</h2>
+<div class="chips">
+<span class="chip" data-b="1"><b>聽</b>角色配音念台詞</span>
+<span class="chip" data-b="1"><b>讀</b>難字可顯示中文</span>
+<span class="chip" data-b="2"><b>想</b>每幕一題 SEL 情境</span>
+<span class="chip" data-b="2"><b>改</b>課文改寫成對話</span>
+</div>
+</div>
+<div class="frame rise d2"><img class="shot" src="img/c_carol_3.jpg" alt="A Christmas Carol 互動劇場首頁畫面"></div>
+</div>
+</section>
+
+<style>
+.acts{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5vh;padding:0 max(6vw,20px)}
+.acts .five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1vw}
+.act{border-top:3px solid var(--jade);padding-top:1.6vh}
+.act p{font-size:clamp(13px,calc(1.8*var(--u)),22px);color:var(--soft)}
+.act b{display:block;font-family:var(--serif);font-size:clamp(17px,calc(3.4*var(--u)),40px);color:var(--ink);margin-top:.8vh}
+.act i{display:block;font-style:normal;font-size:clamp(13px,calc(1.8*var(--u)),22px);color:var(--jade);margin-top:.8vh}
+.motto{font-family:var(--serif);font-size:clamp(16px,calc(3*var(--u)),36px);color:var(--ink);text-align:center}
+@media (max-width:700px),(orientation:portrait){.acts .five{grid-template-columns:1fr 1fr}}
+</style>
+<section class="scene night" id="acts" data-place="第七課．課程設計" data-chap="第三章　耶誕夜的選擇">
+<canvas class="fx" data-fx="snow"></canvas>
+<div class="acts">
+<div class="five">
+<div class="act" data-b="0"><p>1．耶誕夜</p><b>說明界線</b><i>Is saying no always unkind?</i></div>
+<div class="act" data-b="0"><p>2．過去</p><b>我訊息</b><i>What did Belle notice?</i></div>
+<div class="act" data-b="1"><p>3．現在</p><b>同理</b><i>What makes the home feel warm?</i></div>
+<div class="act" data-b="1"><p>4．未來</p><b>自我管理</b><i>What could he do before deciding?</i></div>
+<div class="act" data-b="1"><p>5．耶誕早晨</p><b>修復關係</b><i>Is sending a turkey enough?</i></div>
+</div>
+<p class="motto" data-b="2">Emotions give us clues. Choices affect others. Change needs action.</p>
+</div>
+</section>
+
+
+
+<!-- ============ 終章 ============ -->
+<section class="scene card" id="ch4" data-place="挑戰與展望" data-chap="終章　下一步">
+<div class="motes"></div>
+<div class="mid c">
+<p class="no rise">終　章</p>
+<h1 class="rise d1">下一步</h1>
+<p class="lead rise d2">從一間教室，到一所學校</p>
+<div class="line"></div>
+</div>
+</section>
+
+<style>
+.ch{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:1.8vh;padding:0 max(7vw,20px)}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) 3em minmax(0,1fr);align-items:center;gap:1vw;padding-bottom:1.6vh;border-bottom:1px solid #1e2830}
+.cr .a{font-size:clamp(14px,calc(2.5*var(--u)),30px)}
+.cr .a b{color:var(--fire);font-weight:700;margin-right:.4em}
+.cr .arr{color:var(--dim);text-align:center;font-size:clamp(14px,calc(2.5*var(--u)),30px)}
+.cr .fix{font-size:clamp(14px,calc(2.5*var(--u)),30px);color:var(--jade);opacity:0;transition:opacity .9s}
+.showfix .cr .fix{opacity:1}
+</style>
+<section class="scene data" id="challenges" data-place="挑戰與調整" data-chap="終章　下一步">
+<div class="ch">
+<div class="cr" data-b="0"><p class="a"><b>操控不熟</b>42% 覺得視角、點選難控制</p><p class="arr">→</p><p class="fix">兩人一組互助，開課先示範</p></div>
+<div class="cr" data-b="0"><p class="a"><b>畫面卡頓</b>23% 遇到 Lag，Chromebook 較卡</p><p class="arr">→</p><p class="fix">課前用 Chromebook 實測，簡化畫面</p></div>
+<div class="cr" data-b="1"><p class="a"><b>內容太多</b>7 章都放課文，玩到後面會累</p><p class="arr">→</p><p class="fix">第七課改用角色對話呈現單字</p></div>
+<div class="cr" data-b="1"><p class="a"><b>新奇感會退</b>一般課可能變得無聊</p><p class="arr">→</p><p class="fix">控制頻率，每次段考只排一次</p></div>
+<div class="cr" data-b="1"><p class="a"><b>工具與經費</b>免費建模工具點數有限</p><p class="arr">→</p><p class="fix">爭取軟體與設備支持</p></div>
+</div>
+</section>
+
+<style>
+.tai{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4vw;align-items:center;padding:0 max(7vw,20px)}
+.tai ul{list-style:none;margin:0;padding:0;display:grid;gap:2.4vh}
+.tai li{font-size:clamp(14px,calc(2.4*var(--u)),28px);color:var(--soft);border-left:3px solid var(--jade);padding-left:1.2vw}
+.tai li b{display:block;color:var(--ink);font-family:var(--serif);font-size:1.15em}
+@media (max-width:700px),(orientation:portrait){.tai{grid-template-columns:1fr}}
+</style>
+<section class="scene data" id="teacher" data-place="教師端的改變" data-chap="終章　下一步">
+<div class="tai">
+<ul>
+<li data-b="0"><b>考卷詳解</b>AI 生成整份詳解，老師只負責檢查</li>
+<li data-b="0"><b>練習與句型</b>依課文產生練習，老師核對後使用</li>
+<li data-b="0"><b>互動教材</b>ChatGPT 做遊戲，Google Sites 發布</li>
+<li data-b="0"><b>高三應用</b>單字、中翻英練習；Gemini 協助改作文</li>
+</ul>
+<h2 data-b="1">省下重複性工作的時間，<br>拿來做有創意的教材。</h2>
+</div>
+</section>
+
+<style>
+.nx{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4vw;align-content:center;padding:0 max(7vw,20px)}
+.nx div{border-top:3px solid var(--jade);padding-top:2.4vh}
+.nx .n{font-family:var(--serif);font-weight:900;font-size:clamp(30px,calc(7*var(--u)),84px);color:var(--jade);line-height:1}
+.nx b{display:block;font-family:var(--serif);font-size:clamp(18px,calc(3.4*var(--u)),40px);margin:1.6vh 0 1vh;color:var(--ink)}
+.nx p{font-size:clamp(14px,calc(2.2*var(--u)),26px);color:var(--soft)}
+@media (max-width:700px),(orientation:portrait){.nx{grid-template-columns:1fr;gap:3vh}}
+</style>
+<section class="scene data" id="next" data-place="下一步" data-chap="終章　下一步">
+<div class="nx">
+<div data-b="0"><p class="n">67</p><b>推進生成式 AI 研習</b><p>B5-1 還有 67 位老師未修，持續安排研習場次</p></div>
+<div data-b="1"><p class="n">2→5</p><b>擴大課例分享</b><p>英文科已從 2 班擴展到 5 班，邀各科共備、分享課例</p></div>
+<div data-b="2"><p class="n">＋</p><b>補足設備與工具</b><p>Chromebook 效能與 AI 工具點數，納入經費與採購規劃</p></div>
+</div>
+</section>
+
+<section class="scene" id="closing" data-place="新北高中" data-chap="終章　下一步">
+<img class="bg" src="img/p5985.jpg" alt="全班學生在教室裡分組上課">
+<div class="shade"></div>
+<div class="mid">
+<p class="kick rise">結語</p>
+<h2 class="rise d1" style="max-width:min(900px,80vw);line-height:1.35">「學生已經有圖像，自己操作、體驗過那個故事，文字上的理解就變得很簡單。」</h2>
+<p class="cred rise d2">— 授課老師分享</p>
+<p class="who rise d3">謝謝聆聽．報告人：蔡雅安主任</p>
+</div>
+</section>
+
+</main>
+<style>
+@media (orientation:portrait){
+  #top{height:7vh}
+  #view{top:7vh;bottom:19vh}
+  #bot{height:19vh;padding-top:1.4vh}
+  #sub{max-width:90vw}
+  #prog{bottom:1.8vh}
+  #top{flex-direction:column;align-items:flex-start;justify-content:center;gap:.3vh}
+  #top span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #chap{order:-1;color:var(--jade)}
+  .shade{background:rgba(7,9,12,.62)}
+  .bars{gap:2.4vh}
+  .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t v" "b b";gap:.8vh 3vw}
+  .row .t{grid-area:t}.row .track{grid-area:b}.row .v{grid-area:v}
+  .trio,.duo{grid-template-columns:1fr;overflow:visible;align-content:center;padding-top:0}
+  .trio>[data-b]:not(.cur),.duo>[data-b]:not(.cur){display:none}
+  .trio>.cur,.duo>.cur{animation:pop .7s ease}
+  .cr{grid-template-columns:1fr;gap:.6vh}.cr .arr{display:none}.cr .fix::before{content:'→ '}
+  .lower{bottom:3vh}
+  .card h1{font-size:clamp(30px,10vw,104px)}
+  h2{font-size:clamp(22px,7vw,64px)}
+  .quote p{font-size:clamp(22px,8vw,76px)}
+  .acts .five{gap:2.8vh 5vw}
+}
+h1,h2,.quote p,.say,.voices .q p,.lead,#sub{text-wrap:balance}
+@keyframes pop{from{opacity:0;transform:translateY(14px)}}
+@media (orientation:portrait),(pointer:coarse){#hint{display:none}}
+</style>
+<div id="bot">
+<p id="hint">點擊或按 → 繼續．← 返回．<button id="fs" type="button">全螢幕</button></p>
+<p id="sub"></p>
+<div id="prog"><span id="pn"></span><i><b id="pb"></b></i></div>
+</div>
+
+<script>
+{
+// beat lines per scene: string, or [text, extra]
+const S={
+  start:['點擊畫面，或按方向鍵 → 開始。'],
+  prologue:['在 AI 走進教室之前，先看看新北高中老師們的 AI 學習現況。'],
+  prep:['正式編制內 104 位老師，數位學習精進研習完成到哪裡了？','A1、A2、A3 三門基礎課程：全員完成。','B3 數位教學指引：77% 的老師已經修過。','生成式 AI 工作坊：目前 36%，還有 67 位老師。這是下一步。'],
+  year115:['115 年，114 位老師的研習紀錄裡……','有 54 位老師，至少參加了一場 AI 相關研習。','合計 109 人次、246 小時。','其中 21 位，在全校場與 B5-1 之外，自己再去加修。'],
+  bridge:['先備到位之後，關鍵是：讓 AI 真正走進課堂。'],
+  ch1:['第一個嘗試，從開口說英文開始。'],
+  silence:['平常請學生念出一個單字，教室裡只有唇語。'],
+  talk:[['這一次，坐在對面的不是老師，是 AI。',.35],['學生用英文跟 AI 聊自己的學習困難。說錯了，也沒有人會笑。',.75],['授課老師說，那天的教室很不一樣。',1]],
+  notes:['做法很簡單：打開 AI 口說工具，用英文聊聊自己的學習困難。','改變很明顯：對象換成 AI，學生不怕說錯，也更願意開口。','高一學生第一次用 Chromebook，需要多花一點時間，先帶他們熟悉操作、學會登入。'],
+  end1:['敢開口，是第一步。接下來，跟著 Katherine Johnson 飛向太空。'],
+  ch2:['第二個嘗試：把一整課課文，變成一場冒險。'],
+  'space-intro':['剛剛影片裡的主角，是 NASA 數學家 Katherine Johnson，也是第六課的課文。','老師用 ChatGPT，把課文做成 7 章的 3D 網頁遊戲。','兩節課，兩人一台 Chromebook，一起闖關。'],
+  flow:['遊戲不是取代課文，而是讓學生帶著任務去讀。','每一關：先讀課文、找線索，向同伴說明理由，才能作答。','最後記到 WSQ 學習單：看見什麼、想到什麼、還好奇什麼。'],
+  unfair:['影片裡「NASA 的一天」，是學生印象最深的一關：附近的廁所，她不能用。','雨中限時跑 800 公尺，到另一棟大樓。','抵達西棟的「有色人種廁所」。','學生在問卷裡這樣寫。'],
+  class:['兩人一組：一人操作，一人找證據，完成一站就交換。','卡關時：看提示、重讀課文、問同伴，最後才舉手問老師。'],
+  spread:['同科的博軒老師，把遊戲帶進自己的 3 個班。','每班回報卡關的地方，課後馬上修正，遊戲越修越順。'],
+  video1:['先花一分多鐘，看看學生在玩什麼。',['影片示範：Reaching for Space 遊戲導覽（點影片可暫停）。','play']],
+  survey:['課後問卷，5 個班、142 位學生回饋。','85% 讀懂了故事，82% 希望以後還有這種課。','最低的是操作順暢度 62%，這也是後面要談的挑戰。'],
+  answer:['大家常擔心：學生是不是只是在玩？','問他們怎麼過關：自己讀懂 56 人，看關鍵字搭配畫面 40 人，靠中文輔助仍有讀英文 33 人。','合計 129 人，九成學生是靠讀英文過關。'],
+  voices:['82% 的學生，用「新奇有趣」形容這堂課。','學生的話：閱讀有支援。','學生的話：和同學一起闖關。','學生的話：玩完之後，更懂課文。'],
+  ch3:['上一課，學生說課文放太多會累。這一次，老師換了一種做法。'],
+  'carol-intro':['第七課〈小氣財神〉，課文教完後的延伸活動。','課文改寫成角色對話，角色配音念台詞，難字可以看中文。','每一幕，都有一個社會情緒學習的情境題。'],
+  acts:['五幕故事，五種 SEL 練習：先是說明界線、我訊息……','再到同理、自我管理，最後是修復關係。','課堂結語：情緒是線索，選擇會影響別人，改變需要行動。'],
+  video2:['一樣先看影片：小氣財神 × SEL 互動劇場。',['影片示範：小氣財神 × SEL 互動劇場（點影片可暫停）。','play']],
+  ch4:['最後，談挑戰，也談下一步。'],
+  challenges:['實施中遇到的困難：操控不熟、畫面卡頓……','還有內容太多、新奇感會退、工具點數有限。',['對應的調整做法。','fix']],
+  teacher:['AI 也改變了老師的備課：考卷詳解、練習、互動教材，交給 AI 起頭，老師負責把關。','省下重複性工作的時間，拿來做有創意的教材。'],
+  next:['第一，推進生成式 AI 研習：還有 67 位老師。','第二，擴大課例分享：從 2 個班到 5 個班，邀各科一起來。','第三，補足設備與工具，讓好的課可以順利上。'],
+  closing:['先讓學生看見、體驗，再回到文字，理解就變簡單了。謝謝聆聽。']
+};
+if(matchMedia('(pointer:coarse)').matches)S.start=['點一下畫面開始，也可以左右滑動翻頁。'];
+const scenes=[...document.querySelectorAll('.scene')];
+const $=id=>document.getElementById(id);
+const sub=$('sub');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let si=0,bi=0,timer=0;
+
+for(const m of document.querySelectorAll('.motes'))
+  m.innerHTML=Array.from({length:28},(_,i)=>`<span class="mote" style="left:${(i*37)%100}%;top:${(i*53)%100}%;animation-delay:${(i%7)*.9}s"></span>`).join('');
+
+// dot grids
+const mk=(el,n)=>{el.innerHTML='<span class="dot"></span>'.repeat(n);return [...el.children]};
+const d115=mk($('dots115'),114);
+const ord115=d115.map((_,i)=>i).sort((a,b)=>((a*7919)%114)-((b*7919)%114));
+const lit115=ord115.slice(0,54),hot115=lit115.slice(0,21);
+const dAns=mk($('dotsAns'),142);
+// 56 bright, 40 mid, 33 deep, 13 dark — spread across the grid
+const ordAns=dAns.map((_,i)=>i).sort((a,b)=>((a*7307)%142)-((b*7307)%142));
+const grpAns=i=>{const k=ordAns.indexOf(i);return k<56?'lit':k<96?'mid2':k<129?'mid3':''};
+
+function count(el,to,ms){
+  const u=el.dataset.u||'';
+  if(reduce){el.textContent=to+u;return}
+  const t0=performance.now();
+  const step=t=>{const p=Math.min(1,(t-t0)/ms);el.textContent=Math.round(to*(1-(1-p)**3))+u;if(p<1&&el.dataset.target==to)requestAnimationFrame(step)};
+  el.dataset.target=to;requestAnimationFrame(step);
+}
+function setNum(el,on){
+  const to=on?+el.dataset.c:0;
+  if(el.dataset.target==to)return;
+  if(on)count(el,to,1500);else{el.dataset.target=0;el.textContent='0'+(el.dataset.u||'')}
+}
+function setSub(text){
+  clearTimeout(timer);sub.style.opacity=0;
+  timer=setTimeout(()=>{sub.textContent=text;sub.style.opacity=1},reduce?0:350);
+}
+function apply(sc,b){
+  const beats=S[sc.id]||[''];
+  for(const el of sc.querySelectorAll('[data-b]')){
+    const on=b>=+el.dataset.b;el.classList.toggle('show',on);
+    for(const f of el.querySelectorAll('.fill'))f.style.width=on?f.dataset.w+'%':'0';
+    for(const n of el.querySelectorAll('[data-c]'))setNum(n,on);
+  }
+  for(const el of sc.querySelectorAll('[data-only]'))el.classList.toggle('show',b===+el.dataset.only);
+  for(const n of sc.querySelectorAll('[data-at]'))setNum(n,b>=+n.dataset.at);
+  if(sc.id==='year115')d115.forEach((d,i)=>{const k=lit115.indexOf(i);d.style.transitionDelay=reduce||k<0?'0s':k*18+'ms';d.classList.toggle('lit',b>=1&&k>=0);d.classList.toggle('hot',b>=3&&hot115.includes(i))});
+  if(sc.id==='answer')dAns.forEach((d,i)=>{const g=grpAns(i);d.style.transitionDelay=reduce?'0s':(ordAns.indexOf(i)*10)+'ms';d.className='dot'+(b>=1&&g?' '+g:'')+(b>=2&&!g?' fade':'')});
+  if(sc.id==='talk'){const cv=sc.querySelector('canvas');cv.dataset.amp=beats[b][1];sc.classList.toggle('dimwave',b===2)}
+  for(const g of sc.querySelectorAll('.trio,.duo')){let c=null;for(const el of g.children)if(el.dataset.b!==undefined&&b>=+el.dataset.b)c=el;for(const el of g.children)el.classList.toggle('cur',el===c)}
+  if(sc.id==='unfair')sc.classList.toggle('qmode',b===3);
+  if(sc.id==='challenges')sc.classList.toggle('showfix',beats[b][1]==='fix');
+  const line=beats[b];setSub(Array.isArray(line)?line[0]:line);
+  if(!(Array.isArray(line)&&line[1]==='play'))for(const v of sc.querySelectorAll('video.demo'))v.pause();
+  if(reduce)requestAnimationFrame(()=>render(1200));
+}
+function media(sc){
+  for(const v of document.querySelectorAll('video'))if(!sc.contains(v)){v.pause()}
+  for(const v of sc.querySelectorAll('video.loop'))v.play().catch(()=>{});
+  for(const v of sc.querySelectorAll('video.demo'))if(bi===0){v.pause();try{v.currentTime=0}catch(_){}}
+}
+function show(n,b=0,fromHash){
+  si=Math.max(0,Math.min(scenes.length-1,n));
+  const sc=scenes[si];
+  scenes.forEach(s=>s.classList.toggle('on',s===sc));
+  const bg=sc.querySelector('.bg');if(bg){bg.style.animation='none';bg.offsetWidth;bg.style.animation=''}
+  bi=Math.max(0,Math.min((S[sc.id]||['']).length-1,b));
+  $('place').textContent=sc.dataset.place;$('chap').textContent=sc.dataset.chap;
+  apply(sc,bi);
+  if(!fromHash)media(sc);else for(const v of document.querySelectorAll('video'))v.pause();
+  $('pn').textContent=String(si+1).padStart(2,'0')+' / '+String(scenes.length).padStart(2,'0');
+  $('pb').style.width=(si/(scenes.length-1)*100)+'%';
+  if(!fromHash&&location.hash!=='#'+sc.id)history.replaceState(null,'','#'+sc.id);
+}
+function next(){const sc=scenes[si],n=(S[sc.id]||['']).length;if(bi<n-1){bi++;apply(sc,bi);const l=S[sc.id][bi];if(Array.isArray(l)&&l[1]==='play')for(const v of sc.querySelectorAll('video.demo'))if(v.paused){if(v.ended)try{v.currentTime=0}catch(_){}v.play().catch(()=>{})}}else if(si<scenes.length-1)show(si+1,0)}
+function prev(){if(bi>0){bi--;apply(scenes[si],bi)}else if(si>0){const p=scenes[si-1];show(si-1,(S[p.id]||['']).length-1)}}
+
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='f'||e.key==='F')fs();
+});
+let tx=0,ty=0,swiped=0;
+$('view').addEventListener('touchstart',e=>{const t=e.changedTouches[0];tx=t.clientX;ty=t.clientY},{passive:true});
+$('view').addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5&&!e.target.closest('video.demo')){swiped=Date.now();dx<0?next():prev()}},{passive:true});
+$('view').addEventListener('click',e=>{if(e.target.closest('video.demo')||Date.now()-swiped<500)return;next()});
+$('sub').addEventListener('click',next);
+function fs(){try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(_){}}
+$('fs').addEventListener('click',e=>{e.stopPropagation();fs()});
+
+// canvas: sound waves + stars / rain / snow
+const waves=[...document.querySelectorAll('canvas.wave')];
+const fxs=[...document.querySelectorAll('canvas.fx')];
+const cols=['#5cc8b0','#8fd1c5','#ff6a3d','#f3efe6'];
+const amp=new Map(waves.map(c=>[c,+c.dataset.amp]));
+const rnd=(i,s)=>{const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)};
+function fit(cv){const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return [g,w,h]}
+function render(t){
+  for(const cv of waves){
+    if(!cv.closest('.scene').classList.contains('on'))continue;
+    const [g,w,h]=fit(cv);
+    const target=+cv.dataset.amp;let a=amp.get(cv);a=reduce?target:a+(target-a)*.03;amp.set(cv,a);
+    const lines=cv.closest('#silence')?1:4;
+    for(let k=0;k<lines;k++){
+      g.beginPath();g.lineWidth=k===0?2.5:1.5;g.strokeStyle=cols[k];g.globalAlpha=k===0?.95:.55;
+      for(let x=0;x<=w;x+=4){
+        const u=x/w,env=Math.sin(Math.PI*u)**2;
+        const y=h/2+env*a*h*.32*(Math.sin(u*(14+k*5)+t/(380+k*90)+k)*.6+Math.sin(u*(31+k*3)-t/(240+k*60))*.4);
+        x?g.lineTo(x,y):g.moveTo(x,y);
+      }
+      g.stroke();
+    }
+    g.globalAlpha=1;
+  }
+  for(const cv of fxs){
+    if(!cv.closest('.scene').classList.contains('on'))continue;
+    const [g,w,h]=fit(cv),kind=cv.dataset.fx;
+    if(kind==='stars'){
+      for(let i=0;i<160;i++){const x=rnd(i,1)*w,y=rnd(i,2)*h,r=rnd(i,3)*1.4+.3,tw=.35+.65*Math.abs(Math.sin(t/900+i));g.globalAlpha=tw;g.fillStyle='#e8f0ff';g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+    }else if(kind==='rain'){
+      g.strokeStyle='#9fb4c6';g.lineWidth=1;
+      for(let i=0;i<140;i++){const sp=.6+rnd(i,4)*.6,x=(rnd(i,1)*w+t*.05*sp)%w,y=(rnd(i,2)*h+t*.9*sp)%(h+40)-20;g.globalAlpha=.18+rnd(i,3)*.25;g.beginPath();g.moveTo(x,y);g.lineTo(x-4,y+18);g.stroke()}
+    }else if(kind==='snow'){
+      g.fillStyle='#ffffff';
+      for(let i=0;i<120;i++){const sp=.3+rnd(i,4)*.5,r=rnd(i,3)*2.2+.6,y=(rnd(i,2)*h+t*.04*sp)%(h+10)-5,x=rnd(i,1)*w+Math.sin(t/1500+i)*12;g.globalAlpha=.35+rnd(i,5)*.5;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+    }
+    g.globalAlpha=1;
+  }
+}
+function draw(t){render(t);if(!reduce)requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+
+function fromHash(){const id=location.hash.slice(1);const i=scenes.findIndex(s=>s.id===id);show(i<0?0:i,0,true)}
+addEventListener('hashchange',fromHash);
+fromHash();
+}
+</script>
+</body>
+</html>
