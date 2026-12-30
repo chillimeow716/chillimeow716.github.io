@@ -43,12 +43,13 @@ let books = new Map();   // 登錄號 → {no, call, title, z, out}
 let counts = {};         // 分區 → {all, out}
 let meta = { name: '' };
 const scans = new Map(); // 登錄號 → {no, s:1正常|3破損, t:時間, z:在哪一區刷到, who}
+let fix = {};            // 補號清單：登錄號 → 新索書號（全誼已改、內建清單還沒重做的書）
 let zone = '', shelf = 0, last = null, tab = 'miss', shown = 100;
 
 function parseTsv(text) {
   books = new Map();
   for (const line of text.split('\n')) {
-    const [no, call = '', title = '', av = '', out = '', loc = ''] = line.split('\t');
+    const [no, call0 = '', title = '', av = '', out = '', loc = ''] = line.split('\t'), call = fix[no] || call0;
     if (no) books.set(no, { no, call, title, z: loc === 'N' ? 'X' : zoneOf(no, call, av === 'A'), out: out === '1' });
   }
   counts = {};
@@ -74,6 +75,20 @@ async function refresh() {   // 開網頁時檢查有沒有新版清單或連線
   try { cfg = JSON.parse(await dec(await grab('cfg.bin'), akey)); } catch (e) { if (e.name === 'OperationError') { gate(true); $('ge').textContent = '密碼已更換，請重新輸入。'; } return; }
   if (cfg.ver !== meta.ver) { await loadList(); drawZones(); head(); say('館藏清單已更新到最新版', 4000); }
   else await tx('kv', 'readwrite', k => { k.put(cfg, 'cfg'); });
+  await loadFix();
+}
+// 補號清單 fix.json：全誼補好索書號後，把「登錄號：新索書號」加進去，所有手機會自動套用，不用重做 data.bin
+async function loadFix() {
+  let f;
+  try { const r = await fetch(`fix.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return; f = (await r.json()).calls; } catch { return; }
+  if (!f || JSON.stringify(f) === JSON.stringify(fix)) return;
+  const text = await tx('kv', 'readonly', k => k.get('books')); if (!text) return;
+  const was = new Map([...Object.keys(fix), ...Object.keys(f)].map(no => [no, books.get(no)?.z]));
+  fix = f; await tx('kv', 'readwrite', k => { k.put(f, 'fix'); }); parseTsv(text);
+  // 分區變了的書，由當初刷的那支手機重送一次，雲端試算表才會跟著改
+  for (const [no, z] of was) { const r = scans.get(no); if (r && books.get(no)?.z !== z && r.who === me()) { r.y = 0; save(s => s.put(r)); } }
+  drawZones(); head(); if (!$('p-list').hidden) drawList(); if (!$('p-all').hidden) drawAll(); kick();
+  say('索書號已更新', 3000);
 }
 function gate(locked) { $('gate').hidden = !locked; $('p-main').hidden = document.querySelector('nav').hidden = locked; }
 function drawZones() {
@@ -499,13 +514,14 @@ $('orig').onclick = async () => { const t = await tx('kv', 'readonly', k => k.ge
 $('gate').onsubmit = async e => {
   e.preventDefault(); $('gb').disabled = true; $('ge').textContent = '開啟中，請稍等…';
   try {
-    await unlock($('pw').value); await loadList();
+    await unlock($('pw').value); await loadList(); await loadFix();
     $('pw').value = ''; $('ge').textContent = ''; drawZones(); gate(false); page('start'); syncOn();
   } catch (x) { $('ge').textContent = x.message; }
   $('gb').disabled = false;
 };
 $('wipe').onclick = async () => { if (await ask(`要清除這支手機上 ${scans.size} 筆盤點紀錄嗎？清除後無法復原。`, '清除')) { await save(s => s.clear()); scans.clear(); cur = { since: 0, round: cur.round }; await tx('kv', 'readwrite', k => { k.put(cur, 'cur'); }); shelf = 0; last = null; head(); say('已清除'); } };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { camOff(); push(); } else kick(300); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { camOff(); push(); } else { kick(300); if (akey && books.size) loadFix(); } });
+setInterval(() => { if (!document.hidden && akey && books.size) loadFix(); }, 300000);
 
 (async () => {
   page('start');
@@ -522,6 +538,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { cam
     if (!text || !akey) return gate(true);
     cfg = await tx('kv', 'readonly', k => k.get('cfg')) || null;
     meta = await tx('kv', 'readonly', k => k.get('meta')) || meta;
+    fix = await tx('kv', 'readonly', k => k.get('fix')) || {};
     parseTsv(text); gate(false);
     try { zone = counts[localStorage.zone] ? localStorage.zone : ''; } catch {}
     drawZones(); head(); syncOn(); refresh().then(() => syncOn());
