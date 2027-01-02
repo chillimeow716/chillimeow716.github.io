@@ -17,7 +17,7 @@ function zoneOf(no, call, av) {
   if (/^E\b/.test(call)) return 'E';
   if (/^R\b/.test(call)) return 'R';
   if (/^v\s/.test(call)) return 'N';
-  const m = call.match(/(?:^|[^\d.])(\d{3})(?=[.\s\d]|$)/);
+  const m = call.match(/(?:^|[^\d.])(\d{3})(?=[.\s]|$)/);   // 剛好三碼才是分類號；四碼以上是作者號（例如 Book 0071 2009），當成沒有分類號
   if (!m) return 'N';
   const c = m[1];
   if (c[0] !== '8') return c[0];
@@ -205,7 +205,7 @@ function fullLabel(no, raw) {   // 只輸入分類號時，後面接上系統原
   const c = String(raw).normalize('NFKC').replace(/[。．]/g, '.').replace(/\s+/g, ' ').trim().toUpperCase().replace(/\b([VC])\.?(?=\d)/g, m => m[0].toLowerCase() + '.');
   if (!/^((R|E|BOOK) )?\d{3}(\.\d+)?( |$)/.test(c) || zoneOfLabel(no, c) === 'N') return '';
   const m = c.match(/^(?:(?:R|E|BOOK) )?\d{3}(?:\.\d+)?$/); if (!m) return c.slice(0, 30);
-  const o = books.get(no).call.replace(/ \(推估\)$/, ''), rest = /^v\s/.test(o) ? o.replace(/^v\s+/, '') : o.replace(/^\S+\s*/, '');
+  const o = books.get(no).call.replace(/ \(推估\)$/, ''), rest = o.replace(/^(v|R|E|Book)\s+/i, '').replace(/^\d{3}(\.\d+)?(\s+|$)/, '');
   return `${c} ${rest}`.replace(/\s+/g, ' ').trim().slice(0, 30);
 }
 function setBook(no, call) {   // 只改這一本，各區冊數跟著調整
